@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { handleToolError, edgesToNodes } from "../lib/toolUtils.js";
 import { cursorParams, pageVariables } from "../lib/pagination.js";
@@ -92,18 +92,8 @@ const getCustomers = {
       if (fields) {
         const customers = edgesToNodes(data.customers).map((customer: any) => {
           const result: any = customerProjection.normalize(customer);
-          if (result.addressesV2) {
-            result.addresses = result.addressesV2;
-            delete result.addressesV2;
-          }
-          if (result.defaultEmailAddress) {
-            result.email = result.defaultEmailAddress.emailAddress;
-            delete result.defaultEmailAddress;
-          }
-          if (result.defaultPhoneNumber) {
-            result.phone = result.defaultPhoneNumber.phoneNumber;
-            delete result.defaultPhoneNumber;
-          }
+          if ("email" in result) result.email = result.email?.emailAddress ?? null;
+          if ("phone" in result) result.phone = result.phone?.phoneNumber ?? null;
           return result;
         });
         return {

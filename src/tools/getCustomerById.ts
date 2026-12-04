@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { handleToolError, edgesToNodes } from "../lib/toolUtils.js";
 import { defineProjection } from "../lib/projection.js";
@@ -24,7 +24,7 @@ const customerByIdProjection = defineProjection({
 
 // Input schema for getting a customer by ID
 const GetCustomerByIdInputSchema = z.object({
-  id: z.string().regex(/^\d+$/, "Customer ID must be numeric").describe("Numeric customer ID (e.g. 7832529321). Do not pass a full GID."),
+  id: z.string().regex(/^(gid:\/\/shopify\/Customer\/)?\d+$/, "Customer ID must be numeric or a Customer GID").describe("Customer ID: numeric (e.g. 7832529321) or GID (gid://shopify/Customer/7832529321)"),
   fields: customerByIdProjection.fieldsParam({ noun: "customer" }),
 });
 
@@ -48,7 +48,7 @@ const getCustomerById = {
       const { id, fields } = input;
 
       // Convert numeric ID to GID format
-      const customerGid = `gid://shopify/Customer/${id}`;
+      const customerGid = id.startsWith("gid://") ? id : `gid://shopify/Customer/${id}`;
 
       const query = `
         query GetCustomerById($id: ID!) {
@@ -75,10 +75,8 @@ const getCustomerById = {
       // When custom fields are specified, return raw nodes (run edgesToNodes on connection fields)
       if (fields) {
         const result: any = customerByIdProjection.normalize(customer);
-        if (result.addressesV2) {
-          result.addresses = result.addressesV2;
-          delete result.addressesV2;
-        }
+        if ("email" in result) result.email = result.email?.emailAddress ?? null;
+        if ("phone" in result) result.phone = result.phone?.phoneNumber ?? null;
         return { customer: result };
       }
 

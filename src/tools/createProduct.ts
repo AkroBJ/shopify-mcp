@@ -1,6 +1,6 @@
 
-import type { GraphQLClient } from "graphql-request";
-import { gql } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
+import { gql } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { checkUserErrors, handleToolError } from "../lib/toolUtils.js";
 

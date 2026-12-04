@@ -1,5 +1,6 @@
-import type { GraphQLClient } from "graphql-request";
-import { gql } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
+import { gql } from "../lib/shopifyClient.js";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { checkUserErrors, handleToolError } from "../lib/toolUtils.js";
 
@@ -17,12 +18,29 @@ const SetInventoryQuantitiesInputSchema = z.object({
       z.object({
         inventoryItemId: z.string().describe("Inventory item GID"),
         locationId: z.string().describe("Location GID"),
-        quantity: z.number().describe("Absolute quantity to set"),
+        quantity: z.number().int().describe("Absolute quantity to set"),
+        changeFromQuantity: z
+          .number()
+          .int()
+          .nullable()
+          .optional()
+          .describe(
+            "Compare-and-set: the quantity you expect Shopify to have right now. The update fails if it differs " +
+              "(protects against overwriting concurrent changes, e.g. a sale). Omit to skip the check.",
+          ),
       })
     )
     .min(1)
     .describe("Quantities to set for each inventory item at each location"),
-  ignoreCompareQuantity: z.boolean().default(true).describe("Skip compare-and-set check (default true for simplicity)"),
+  referenceDocumentUri: z
+    .string()
+    .optional()
+    .describe("Optional URI recorded in the inventory history, e.g. 'bexio://delivery/123' or a document URL"),
+  idempotencyKey: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Idempotency key (generated automatically if omitted). Reuse the same key when retrying the same change."),
 });
 
 type SetInventoryQuantitiesInput = z.infer<typeof SetInventoryQuantitiesInputSchema>;
@@ -44,8 +62,8 @@ const setInventoryQuantities = {
       const query = gql`
         #graphql
 
-        mutation inventorySetQuantities($input: InventorySetQuantitiesInput!) {
-          inventorySetQuantities(input: $input) {
+        mutation inventorySetQuantities($input: InventorySetQuantitiesInput!, $idempotencyKey: String!) {
+          inventorySetQuantities(input: $input) @idempotent(key: $idempotencyKey) {
             inventoryAdjustmentGroup {
               reason
               changes {
@@ -75,9 +93,16 @@ const setInventoryQuantities = {
         input: {
           reason: input.reason,
           name: input.name,
-          ignoreCompareQuantity: input.ignoreCompareQuantity,
-          quantities: input.quantities,
+          ...(input.referenceDocumentUri && { referenceDocumentUri: input.referenceDocumentUri }),
+          // changeFromQuantity must always be sent explicitly (null = no compare check)
+          quantities: input.quantities.map((q) => ({
+            inventoryItemId: q.inventoryItemId,
+            locationId: q.locationId,
+            quantity: q.quantity,
+            changeFromQuantity: q.changeFromQuantity ?? null,
+          })),
         },
+        idempotencyKey: input.idempotencyKey ?? randomUUID(),
       })) as {
         inventorySetQuantities: {
           inventoryAdjustmentGroup: any;

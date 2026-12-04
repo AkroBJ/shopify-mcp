@@ -1,5 +1,5 @@
-import type { GraphQLClient } from "graphql-request";
-import { gql } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
+import { gql } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { checkUserErrors, handleToolError } from "../lib/toolUtils.js";
 
@@ -68,19 +68,17 @@ const updateCustomer = {
               id
               firstName
               lastName
-              defaultEmailAddress {
-                emailAddress
-              }
               defaultPhoneNumber {
                 phoneNumber
               }
               tags
               note
               taxExempt
-              emailMarketingConsent {
+              defaultEmailAddress {
+                emailAddress
                 marketingState
-                consentUpdatedAt
                 marketingOptInLevel
+                marketingUpdatedAt
               }
               metafields(first: 10) {
                 edges {
@@ -137,7 +135,13 @@ const updateCustomer = {
           tags: customer.tags,
           note: customer.note,
           taxExempt: customer.taxExempt,
-          emailMarketingConsent: customer.emailMarketingConsent,
+          emailMarketingConsent: customer.defaultEmailAddress
+            ? {
+                marketingState: customer.defaultEmailAddress.marketingState,
+                marketingOptInLevel: customer.defaultEmailAddress.marketingOptInLevel,
+                consentUpdatedAt: customer.defaultEmailAddress.marketingUpdatedAt,
+              }
+            : null,
           metafields
         }
       };

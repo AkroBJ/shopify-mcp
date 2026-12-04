@@ -1,7 +1,8 @@
-import type { GraphQLClient } from "graphql-request";
-import { gql } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
+import { gql } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { checkUserErrors, handleToolError, edgesToNodes } from "../lib/toolUtils.js";
+import { shippingAddressSchema } from "../lib/formatters.js";
 
 // Input schema for creating a customer
 const CreateCustomerInputSchema = z.object({
@@ -23,24 +24,38 @@ const CreateCustomerInputSchema = z.object({
     )
     .optional(),
   addresses: z
-    .array(
-      z.object({
-        address1: z.string().optional(),
-        address2: z.string().optional(),
-        city: z.string().optional(),
-        provinceCode: z.string().optional(),
-        zip: z.string().optional(),
-        countryCode: z.string().optional(),
-        phone: z.string().optional()
-      })
-    )
+    .array(shippingAddressSchema)
     .optional()
+    .describe("Addresses to add after the customer is created. The first one becomes the default address."),
 });
 
 type CreateCustomerInput = z.infer<typeof CreateCustomerInputSchema>;
 
 // Will be initialized in index.ts
 let shopifyClient: GraphQLClient;
+
+const ADDRESS_CREATE = gql`
+  #graphql
+
+  mutation customerAddressCreate($customerId: ID!, $address: MailingAddressInput!, $setAsDefault: Boolean) {
+    customerAddressCreate(customerId: $customerId, address: $address, setAsDefault: $setAsDefault) {
+      address {
+        id
+        address1
+        address2
+        city
+        provinceCode
+        zip
+        country
+        phone
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
 
 const createCustomer = {
   name: "create-customer",
@@ -115,11 +130,10 @@ const createCustomer = {
         }
       `;
 
-      const variables = {
-        input: {
-          ...input
-        }
-      };
+      // CustomerInput.addresses is deprecated: create the customer first and
+      // add addresses with customerAddressCreate afterwards.
+      const { addresses: addressInputs, ...customerInput } = input;
+      const variables = { input: customerInput };
 
       const data = (await shopifyClient.request(query, variables)) as {
         customerCreate: {
@@ -139,9 +153,29 @@ const createCustomer = {
       // Format metafields if they exist
       const metafields =
         customer.metafields?.edges.map((edge: any) => edge.node) || [];
-      const addresses = customer.addressesV2
+      const addresses: unknown[] = customer.addressesV2
         ? edgesToNodes(customer.addressesV2)
         : [];
+
+      const addressErrors: string[] = [];
+      for (const [index, address] of (addressInputs ?? []).entries()) {
+        const addrData = (await shopifyClient.request(ADDRESS_CREATE, {
+          customerId: customer.id,
+          address,
+          setAsDefault: index === 0,
+        })) as {
+          customerAddressCreate: {
+            address: unknown;
+            userErrors: Array<{ field: string[] | string; message: string }>;
+          };
+        };
+        const errs = addrData.customerAddressCreate.userErrors;
+        if (errs.length > 0) {
+          addressErrors.push(`address ${index + 1}: ${errs.map((e) => e.message).join(", ")}`);
+        } else if (addrData.customerAddressCreate.address) {
+          addresses.push(addrData.customerAddressCreate.address);
+        }
+      }
 
       return {
         customer: {
@@ -158,7 +192,9 @@ const createCustomer = {
           defaultAddress: customer.defaultAddress,
           addresses,
           metafields
-        }
+        },
+        // The customer exists even if an address was rejected.
+        ...(addressErrors.length > 0 && { addressErrors }),
       };
     } catch (error) {
       handleToolError("create customer", error);

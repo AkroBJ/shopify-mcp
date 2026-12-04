@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { handleToolError, edgesToNodes, type ShopifyConnection } from "../lib/toolUtils.js";
 import { cursorParams, pageVariables } from "../lib/pagination.js";
@@ -16,15 +16,19 @@ const orderProjection = defineProjection({
   subtotalPrice: "subtotalPriceSet { shopMoney { amount currencyCode } }",
   shippingPrice: "totalShippingPriceSet { shopMoney { amount currencyCode } }",
   tax: "totalTaxSet { shopMoney { amount currencyCode } }",
+  discounts: "totalDiscountsSet { shopMoney { amount currencyCode } }",
+  taxesIncluded: "taxesIncluded",
+  currencyCode: "currencyCode",
+  processedAt: "processedAt",
   customer: "customer { id firstName lastName defaultEmailAddress { emailAddress } }",
-  lineItems: "lineItems(first: 5) { edges { node { id title quantity originalTotalSet { shopMoney { amount currencyCode } } variant { id title sku } } } }",
+  lineItems: "lineItems(first: 10) { edges { node { id title quantity sku originalUnitPriceSet { shopMoney { amount currencyCode } } originalTotalSet { shopMoney { amount currencyCode } } discountedTotalSet { shopMoney { amount currencyCode } } taxLines { title rate priceSet { shopMoney { amount currencyCode } } } variant { id title sku } } } pageInfo { hasNextPage } }",
   tags: "tags",
   note: "note",
 });
 
 // Input schema for getting customer orders
 const GetCustomerOrdersInputSchema = z.object({
-  customerId: z.string().regex(/^\d+$/, "Customer ID must be numeric").describe("Numeric customer ID (e.g. 7832529321). Do not pass a full GID."),
+  customerId: z.string().regex(/^(gid:\/\/shopify\/Customer\/)?\d+$/, "Customer ID must be numeric or a Customer GID").describe("Customer ID: numeric (e.g. 7832529321) or GID (gid://shopify/Customer/7832529321)"),
   limit: z.number().min(1).max(250).default(10)
     .describe("Number of orders to return (default 10, max 250)"),
   countOnly: countOnlyParam(),
@@ -55,7 +59,9 @@ const getCustomerOrders = {
 
   execute: async (input: GetCustomerOrdersInput) => {
     try {
-      const { customerId, limit, after, before, sortKey, reverse, fields, countOnly } = input;
+      const { customerId: rawCustomerId, limit, after, before, sortKey, reverse, fields, countOnly } = input;
+
+      const customerId = rawCustomerId.replace(/^gid:\/\/shopify\/Customer\//, "");
 
       // Count-only mode: return just the count
       if (countOnly) {

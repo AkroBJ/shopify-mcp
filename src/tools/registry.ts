@@ -123,3 +123,49 @@ export const tools: ShopifyTool[] = [
   runShopifyqlQuery,
   getDiscounts,
 ];
+
+// ── Tool safety classification ────────────────────────────────────────
+//
+// Read-only tools never change store data. Destructive tools delete data,
+// move money, notify customers or are hard to undo; MCP clients use these
+// hints to ask the user for confirmation.
+
+const READ_ONLY_PREFIXES = ["get-", "search-", "list-"];
+const EXTRA_READ_ONLY = new Set<string>(["run-shopifyql-query"]);
+const DESTRUCTIVE = new Set<string>([
+  "delete-product",
+  "delete-product-variants",
+  "delete-customer",
+  "delete-metafields",
+  "customer-merge",
+  "order-cancel",
+  "refund-create",
+  "order-mark-as-paid",
+  "complete-draft-order",
+  "create-fulfillment",
+  "manage-product-options",
+  "manage-customer-address",
+  "inventory-set-quantities",
+]);
+
+export function isReadOnlyTool(name: string): boolean {
+  return EXTRA_READ_ONLY.has(name) || READ_ONLY_PREFIXES.some((p) => name.startsWith(p));
+}
+
+export function isDestructiveTool(name: string): boolean {
+  return DESTRUCTIVE.has(name);
+}
+
+export function toolAnnotations(name: string) {
+  const readOnly = isReadOnlyTool(name);
+  return {
+    title: name
+      .split("-")
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(" "),
+    readOnlyHint: readOnly,
+    destructiveHint: readOnly ? false : isDestructiveTool(name),
+    idempotentHint: readOnly,
+    openWorldHint: false,
+  };
+}

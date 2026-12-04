@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { handleToolError } from "../lib/toolUtils.js";
 import { defineProjection } from "../lib/projection.js";
@@ -16,7 +16,7 @@ const productByIdProjection = defineProjection({
   totalInventory: "totalInventory",
   priceRange: "priceRangeV2 { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } }",
   media: "media(first: 5) { edges { node { ... on MediaImage { id image { url altText width height } } } } }",
-  variants: "variants(first: 20) { edges { node { id title price inventoryQuantity sku selectedOptions { name value } } } }",
+  variants: "variants(first: 100) { edges { node { id title price inventoryQuantity sku selectedOptions { name value } } } pageInfo { hasNextPage } }",
   collections: "collections(first: 5) { edges { node { id title } } }",
   seo: "seo { title description }",
   options: "options { id name position optionValues { id name } }",
@@ -129,6 +129,7 @@ const getProductById = {
         },
         images,
         variants,
+        variantsTruncated: product.variants.pageInfo?.hasNextPage ?? false,
         collections,
         tags: product.tags,
         vendor: product.vendor,

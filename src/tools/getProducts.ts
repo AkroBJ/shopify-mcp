@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { handleToolError } from "../lib/toolUtils.js";
 import { cursorParams, pageVariables } from "../lib/pagination.js";
@@ -16,7 +16,7 @@ const productProjection = defineProjection({
   totalInventory: "totalInventory",
   priceRange: "priceRangeV2 { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } }",
   media: "media(first: 1) { edges { node { ... on MediaImage { id image { url altText } } } } }",
-  variants: "variants(first: 5) { edges { node { id title price inventoryQuantity sku } } }",
+  variants: "variants(first: 10) { edges { node { id title price inventoryQuantity sku } } pageInfo { hasNextPage } }",
 });
 
 // Input schema for getProducts
@@ -106,12 +106,11 @@ const getProducts = {
       if (fields) {
         const products = data.products.edges.map((edge: any) => {
           const product: any = productProjection.normalize(edge.node);
-          if (product.priceRangeV2) {
+          if (product.priceRange) {
             product.priceRange = {
-              minPrice: product.priceRangeV2.minVariantPrice,
-              maxPrice: product.priceRangeV2.maxVariantPrice,
+              minPrice: product.priceRange.minVariantPrice,
+              maxPrice: product.priceRange.maxVariantPrice,
             };
-            delete product.priceRangeV2;
           }
           return product;
         });
@@ -158,7 +157,9 @@ const getProducts = {
             }
           },
           imageUrl,
-          variants
+          variants,
+          // more variants exist than were returned: use get-product-variants-detailed
+          variantsTruncated: product.variants.pageInfo?.hasNextPage ?? false
         };
       });
 

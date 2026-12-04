@@ -1,5 +1,5 @@
-import type { GraphQLClient } from "graphql-request";
-import { gql } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
+import { gql } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { checkUserErrors, handleToolError } from "../lib/toolUtils.js";
 
@@ -16,7 +16,7 @@ const VariantSchema = z.object({
   sku: z.string().optional().describe("SKU for the variant (mapped to inventoryItem.sku)"),
   tracked: z.boolean().optional().describe("Whether inventory is tracked. Set false for print-on-demand."),
   taxable: z.boolean().optional().describe("Whether the variant is taxable"),
-  barcode: z.string().optional(),
+  barcode: z.string().optional().describe("Barcode (EAN/UPC/GTIN/ISBN). Replaces all barcodes of the variant."),
   weight: z.number().optional().describe("Weight of the variant"),
   weightUnit: z.enum(["GRAMS", "KILOGRAMS", "OUNCES", "POUNDS"]).optional().describe("Unit of weight"),
   optionValues: z.array(VariantOptionSchema).optional(),
@@ -98,7 +98,7 @@ const manageProductVariants = {
           const variant: Record<string, any> = {};
           if (v.price) variant.price = v.price;
           if (v.compareAtPrice) variant.compareAtPrice = v.compareAtPrice;
-          if (v.barcode) variant.barcode = v.barcode;
+          if (v.barcode) variant.barcodes = [{ value: v.barcode }];
           if (v.taxable !== undefined) variant.taxable = v.taxable;
           // sku and tracked both go under inventoryItem
           const inventoryItem: Record<string, any> = {};
@@ -175,7 +175,7 @@ const manageProductVariants = {
           const variant: Record<string, any> = { id: v.id };
           if (v.price) variant.price = v.price;
           if (v.compareAtPrice) variant.compareAtPrice = v.compareAtPrice;
-          if (v.barcode) variant.barcode = v.barcode;
+          if (v.barcode) variant.barcodes = [{ value: v.barcode }];
           if (v.taxable !== undefined) variant.taxable = v.taxable;
           const inventoryItem: Record<string, any> = {};
           if (v.sku) inventoryItem.sku = v.sku;

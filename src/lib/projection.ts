@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "./shopifyClient.js";
 import { z } from "zod";
 import { edgesToNodes } from "./toolUtils.js";
 
@@ -44,7 +44,7 @@ export interface Projection {
    * @param opts.extra extra guidance appended before the "Available:" list.
    */
   fieldsParam(opts?: { noun?: string; extra?: string }): z.ZodOptional<
-    z.ZodArray<z.ZodEnum<[string, ...string[]]>>
+    z.ZodArray<z.ZodEnum<Record<string, string>>>
   >;
 
   /** Flatten any top-level connection-shaped value ({ edges: [...] }) on a node to an array of nodes. */
@@ -52,13 +52,26 @@ export interface Projection {
 }
 
 /** Build a Projection from a map of field name → GraphQL fragment. */
-export function defineProjection(spec: Record<string, string>): Projection {
-  const names = Object.keys(spec);
+export function defineProjection(rawSpec: Record<string, string>): Projection {
+  const names = Object.keys(rawSpec);
+  // Alias every fragment whose GraphQL field differs from the selectable name
+  // (e.g. financialStatus -> displayFinancialStatus) so the response keys in
+  // `fields` mode always match the names the caller asked for.
+  // Only applied in `fields` mode; the default (no fields) path keeps the raw
+  // GraphQL keys because the per-tool formatters read those.
+  const aliased: Record<string, string> = {};
+  for (const [name, fragment] of Object.entries(rawSpec)) {
+    const trimmed = fragment.trim();
+    const alreadyAliased = /^[A-Za-z_]\w*\s*:/.test(trimmed);
+    const field = /^([A-Za-z_]\w*)/.exec(trimmed)?.[1];
+    aliased[name] = !alreadyAliased && field && field !== name ? `${name}: ${trimmed}` : trimmed;
+  }
 
   return {
     fieldNames: names,
 
     selection(fields?: string[]): string {
+      const spec = fields ? aliased : rawSpec;
       const selected = fields ?? names;
       const ordered = [...new Set(["id", ...selected])];
       return ordered
@@ -78,7 +91,9 @@ export function defineProjection(spec: Record<string, string>): Projection {
         `Example: ["id", "${exampleField}"] returns only ${noun} GID and ${exampleField}. ` +
         (opts.extra ? `${opts.extra} ` : "") +
         `Available: ${names.join(", ")}`;
-      return z.array(z.enum(enumNames)).optional().describe(description);
+      return z.array(z.enum(enumNames)).optional().describe(description) as z.ZodOptional<
+        z.ZodArray<z.ZodEnum<Record<string, string>>>
+      >;
     },
 
     normalize<T extends Record<string, unknown>>(node: T): T {
@@ -110,15 +125,19 @@ export async function fetchCount(
   client: GraphQLClient,
   countField: string,
   query?: string,
-): Promise<{ count: number }> {
+): Promise<{ count: number; precision: string }> {
+  // limit: null lifts Shopify's default cap of 10,000; precision tells the
+  // caller whether the number is exact or a lower bound.
   const countQuery = `
     query Count($query: String) {
-      ${countField}(query: $query) { count }
+      ${countField}(query: $query, limit: null) { count precision }
     }
   `;
   const data = (await client.request(countQuery, { query })) as Record<
     string,
-    { count: number }
+    { count: number; precision: string } | null
   >;
-  return { count: data[countField].count };
+  const result = data[countField];
+  if (!result) throw new Error(`Shopify returned no ${countField}`);
+  return { count: result.count, precision: result.precision };
 }

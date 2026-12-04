@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { edgesToNodes, handleToolError } from "../lib/toolUtils.js";
 import { defineProjection } from "../lib/projection.js";
@@ -9,7 +9,7 @@ const variantProjection = defineProjection({
   title: "title",
   displayName: "displayName",
   sku: "sku",
-  barcode: "barcode",
+  barcodes: "barcodes(first: 5) { nodes { value type } }",
   price: "price",
   compareAtPrice: "compareAtPrice",
   taxable: "taxable",
@@ -98,6 +98,9 @@ const getProductVariantsDetailed = {
         const variants = edgesToNodes(data.product.variants).map(
           (variant: any) => {
             const result: any = variantProjection.normalize(variant);
+            if (result.barcodes) {
+              result.barcodes = result.barcodes.nodes ?? result.barcodes;
+            }
             if (result.media) {
               const mediaNodes = result.media;
               const firstImage = mediaNodes.find((m: any) => m.image) as any;
@@ -128,8 +131,12 @@ const getProductVariantsDetailed = {
           ) as any;
           const image = firstImage?.image ?? null;
           delete variant.media;
+          const barcodes = variant.barcodes?.nodes ?? [];
           return {
             ...variant,
+            barcodes,
+            // Convenience: first barcode value (replaces the deprecated ProductVariant.barcode)
+            barcode: barcodes[0]?.value ?? null,
             image,
             metafields: variant.metafields
               ? edgesToNodes(variant.metafields)

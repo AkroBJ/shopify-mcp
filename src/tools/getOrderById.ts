@@ -1,5 +1,5 @@
-import type { GraphQLClient } from "graphql-request";
-import { gql } from "graphql-request";
+import type { GraphQLClient } from "../lib/shopifyClient.js";
+import { gql } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { handleToolError, edgesToNodes, quoteSearchValue } from "../lib/toolUtils.js";
 import { defineProjection } from "../lib/projection.js";
@@ -16,18 +16,21 @@ const orderByIdProjection = defineProjection({
   subtotalPrice: "subtotalPriceSet { shopMoney { amount currencyCode } }",
   shippingPrice: "totalShippingPriceSet { shopMoney { amount currencyCode } }",
   tax: "totalTaxSet { shopMoney { amount currencyCode } }",
+  discounts: "totalDiscountsSet { shopMoney { amount currencyCode } }",
+  taxesIncluded: "taxesIncluded",
+  currencyCode: "currencyCode",
+  processedAt: "processedAt",
   currentTotalPrice: "currentTotalPriceSet { shopMoney { amount currencyCode } }",
   customer: "customer { id firstName lastName defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } }",
   shippingAddress: "shippingAddress { address1 address2 city provinceCode zip country phone }",
   billingAddress: "billingAddress { address1 address2 city provinceCode zip country company phone firstName lastName }",
-  lineItems: "lineItems(first: 20) { edges { node { id title quantity originalTotalSet { shopMoney { amount currencyCode } } variant { id title sku } } } }",
+  lineItems: "lineItems(first: 250) { edges { node { id title quantity sku originalUnitPriceSet { shopMoney { amount currencyCode } } originalTotalSet { shopMoney { amount currencyCode } } discountedTotalSet { shopMoney { amount currencyCode } } taxLines { title rate priceSet { shopMoney { amount currencyCode } } } variant { id title sku } } } pageInfo { hasNextPage } }",
   tags: "tags",
   note: "note",
   cancelReason: "cancelReason",
   cancelledAt: "cancelledAt",
   updatedAt: "updatedAt",
   returnStatus: "returnStatus",
-  processedAt: "processedAt",
   poNumber: "poNumber",
   discountCodes: "discountCodes",
   metafields: "metafields(first: 20) { edges { node { id namespace key value type } } }",

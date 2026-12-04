@@ -1,4 +1,4 @@
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "./shopifyClient.js";
 import type { z } from "zod";
 
 // ── Shared Shopify types ──────────────────────────────────────────────

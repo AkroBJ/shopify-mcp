@@ -10,7 +10,7 @@
  * rest of the codebase can keep using a plain access-token string.
  */
 
-import type { GraphQLClient } from "graphql-request";
+import type { GraphQLClient } from "./shopifyClient.js";
 
 export interface ClientCredentialsConfig {
   clientId: string;
@@ -32,14 +32,15 @@ export class ShopifyAuth {
   private accessToken: string | null = null;
   private expiresAt = 0;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
-  private graphqlClient: GraphQLClient | null = null;
+  private graphqlClient: Pick<GraphQLClient, "setHeader"> | null = null;
+  private inflight: Promise<void> | null = null;
 
   constructor(config: ClientCredentialsConfig) {
     this.config = config;
   }
 
   /** Attach the GraphQL client so the token can be hot-swapped on refresh. */
-  setGraphQLClient(client: GraphQLClient): void {
+  setGraphQLClient(client: Pick<GraphQLClient, "setHeader">): void {
     this.graphqlClient = client;
   }
 
@@ -56,6 +57,20 @@ export class ShopifyAuth {
       throw new Error("ShopifyAuth not initialized — call initialize() first");
     }
     return this.accessToken;
+  }
+
+  /**
+   * Force a token refresh (used by the GraphQL client on HTTP 401).
+   * Concurrent callers share one in-flight request.
+   */
+  async refresh(): Promise<string> {
+    if (!this.inflight) {
+      this.inflight = this.fetchToken().finally(() => {
+        this.inflight = null;
+      });
+    }
+    await this.inflight;
+    return this.accessToken!;
   }
 
   /** Stop the background refresh timer (for clean shutdown). */
@@ -81,20 +96,29 @@ export class ShopifyAuth {
 
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
       body,
+      signal: AbortSignal.timeout(30_000),
     });
 
     if (!res.ok) {
-      const text = await res.text();
+      const text = (await res.text()).slice(0, 300);
       throw new Error(
         `Shopify token exchange failed (${res.status}): ${text}`
       );
     }
 
-    const data = (await res.json()) as TokenResponse;
+    const data = (await res.json()) as Partial<TokenResponse>;
+    if (!data.access_token) {
+      throw new Error("Shopify token exchange returned no access_token");
+    }
     this.accessToken = data.access_token;
-    this.expiresAt = Date.now() + data.expires_in * 1000;
+    // Fall back to 24 h if Shopify omits expires_in.
+    const expiresIn = Number(data.expires_in) > 0 ? Number(data.expires_in) : 86_400;
+    this.expiresAt = Date.now() + expiresIn * 1000;
 
     // Hot-swap the header on the existing GraphQL client so every tool
     // automatically picks up the new token.
@@ -108,22 +132,28 @@ export class ShopifyAuth {
 
   private scheduleRefresh(): void {
     const msUntilRefresh = this.expiresAt - Date.now() - REFRESH_MARGIN_MS;
-    const delay = Math.max(msUntilRefresh, 0);
+    // Never spin: wait at least 10 s between refreshes.
+    const delay = Math.max(msUntilRefresh, 10_000);
 
     this.refreshTimer = setTimeout(async () => {
       try {
-        await this.fetchToken();
+        await this.refresh();
         this.scheduleRefresh();
       } catch (err) {
-        console.error("Failed to refresh Shopify access token:", err);
-        // Retry in 60 s rather than dying.
-        this.refreshTimer = setTimeout(() => this.scheduleRefresh(), 60_000);
+        console.error(
+          "Failed to refresh Shopify access token:",
+          err instanceof Error ? err.message : err,
+        );
+        // Retry the refresh in 60 s rather than dying.
+        this.refreshTimer = setTimeout(() => {
+          this.expiresAt = 0;
+          this.scheduleRefresh();
+        }, 60_000);
+        this.refreshTimer.unref?.();
       }
     }, delay);
 
     // Allow the Node process to exit even if the timer is pending.
-    if (this.refreshTimer && typeof this.refreshTimer === "object" && "unref" in this.refreshTimer) {
-      this.refreshTimer.unref();
-    }
+    this.refreshTimer.unref?.();
   }
 }

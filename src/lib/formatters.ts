@@ -24,13 +24,17 @@ export const shippingAddressSchema = z.object({
 
 // ── Shared formatters ─────────────────────────────────────────────────
 
+type RawMoneyBag = { shopMoney: { amount: string; currencyCode: string } };
+
 interface RawLineItemNode {
   id: string;
   title: string;
   quantity: number;
-  originalTotalSet: {
-    shopMoney: { amount: string; currencyCode: string };
-  };
+  sku?: string | null;
+  originalUnitPriceSet?: RawMoneyBag;
+  originalTotalSet: RawMoneyBag;
+  discountedTotalSet?: RawMoneyBag;
+  taxLines?: Array<{ title: string; rate: number | null; priceSet: RawMoneyBag }>;
   variant: {
     id: string;
     title: string;
@@ -40,6 +44,7 @@ interface RawLineItemNode {
 
 interface RawLineItemConnection {
   edges: Array<{ node: RawLineItemNode }>;
+  pageInfo?: { hasNextPage: boolean };
 }
 
 /**
@@ -53,7 +58,15 @@ export function formatLineItems(lineItems: RawLineItemConnection) {
       id: item.id,
       title: item.title,
       quantity: item.quantity,
+      sku: item.sku ?? item.variant?.sku ?? null,
+      unitPrice: item.originalUnitPriceSet?.shopMoney ?? null,
       originalTotal: item.originalTotalSet.shopMoney,
+      discountedTotal: item.discountedTotalSet?.shopMoney ?? null,
+      taxLines: (item.taxLines ?? []).map((t) => ({
+        title: t.title,
+        rate: t.rate,
+        amount: t.priceSet.shopMoney,
+      })),
       variant: item.variant
         ? {
             id: item.variant.id,
@@ -75,6 +88,10 @@ interface RawOrderNode {
   subtotalPriceSet: { shopMoney: { amount: string; currencyCode: string } };
   totalShippingPriceSet: { shopMoney: { amount: string; currencyCode: string } };
   totalTaxSet: { shopMoney: { amount: string; currencyCode: string } };
+  totalDiscountsSet?: RawMoneyBag;
+  taxesIncluded?: boolean;
+  currencyCode?: string;
+  processedAt?: string;
   customer: {
     id: string;
     firstName: string;
@@ -103,6 +120,10 @@ export function formatOrderSummary(order: RawOrderNode) {
     subtotalPrice: order.subtotalPriceSet.shopMoney,
     totalShippingPrice: order.totalShippingPriceSet.shopMoney,
     totalTax: order.totalTaxSet.shopMoney,
+    totalDiscounts: order.totalDiscountsSet?.shopMoney ?? null,
+    taxesIncluded: order.taxesIncluded ?? null,
+    currencyCode: order.currencyCode ?? null,
+    processedAt: order.processedAt ?? null,
     customer: order.customer
       ? {
           id: order.customer.id,
@@ -113,6 +134,8 @@ export function formatOrderSummary(order: RawOrderNode) {
       : null,
     shippingAddress: order.shippingAddress,
     lineItems: formatLineItems(order.lineItems),
+    // true when the order has more line items than were fetched
+    lineItemsTruncated: order.lineItems.pageInfo?.hasNextPage ?? false,
     tags: order.tags,
     note: order.note,
   };
