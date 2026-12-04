@@ -19,6 +19,7 @@ const collectionProjection = defineProjection({
 });
 
 const GetCollectionsInputSchema = z.object({
+  after: z.string().optional().describe("Cursor for the next page (pageInfo.endCursor from the previous response)"),
   first: z
     .number()
     .min(1)
@@ -51,8 +52,8 @@ const getCollections = {
   execute: async (input: GetCollectionsInput) => {
     try {
       const query = `
-        query GetCollections($first: Int!, $query: String) {
-          collections(first: $first, query: $query) {
+        query GetCollections($first: Int!, $after: String, $query: String) {
+          collections(first: $first, after: $after, query: $query) {
             edges {
               node {
                 ${collectionProjection.selection(input.fields)}
@@ -68,6 +69,7 @@ const getCollections = {
 
       const variables: Record<string, unknown> = {
         first: input.first ?? 25,
+        after: input.after,
       };
       if (input.query) {
         variables.query = input.query;

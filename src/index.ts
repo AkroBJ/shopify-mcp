@@ -7,7 +7,12 @@ import { GraphQLClient } from "graphql-request";
 import minimist from "minimist";
 
 import { ShopifyAuth } from "./lib/shopifyAuth.js";
+import { routeConsoleStdoutToStderr } from "./lib/stdioSafeConsole.js";
+import { startHttpTransport } from "./lib/httpTransport.js";
 import { tools } from "./tools/registry.js";
+
+// stdout belongs to the JSON-RPC stream; send all console output to stderr.
+routeConsoleStdoutToStderr();
 
 // Parse command line arguments
 const argv = minimist(process.argv.slice(2));
@@ -87,33 +92,51 @@ for (const tool of tools) {
   tool.initialize(shopifyClient);
 }
 
-// Set up MCP server
-const server = new McpServer({
-  name: "shopify",
-  version: "1.0.0",
-  description:
-    "MCP Server for Shopify API, enabling interaction with store data through GraphQL API"
-});
+// Set up MCP server (a factory, because the HTTP transport needs one per request)
+function createMcpServer(): McpServer {
+  const server = new McpServer({
+    name: "shopify",
+    version: "1.0.0",
+    description:
+      "MCP Server for Shopify API, enabling interaction with store data through GraphQL API"
+  });
 
-// Register all tools with the MCP server
-for (const tool of tools) {
-  server.tool(
-    tool.name,
-    tool.schema.shape,
-    async (args) => {
-      const result = await tool.execute(args);
-      return {
-        content: [{ type: "text", text: JSON.stringify(result) }]
-      };
-    }
-  );
+  // Register all tools with the MCP server
+  for (const tool of tools) {
+    server.tool(
+      tool.name,
+      tool.schema.shape,
+      async (args) => {
+        const result = await tool.execute(args);
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }]
+        };
+      }
+    );
+  }
+  return server;
 }
 
-// Start the server
-const transport = new StdioServerTransport();
-server
-  .connect(transport)
-  .then(() => {})
-  .catch((error: unknown) => {
-    console.error("Failed to start Shopify MCP Server:", error);
+// Start the server: stdio (default) or Streamable HTTP (--transport=http)
+const TRANSPORT = String(argv.transport || process.env.MCP_TRANSPORT || "stdio").toLowerCase();
+
+if (TRANSPORT === "http") {
+  await startHttpTransport(createMcpServer, {
+    host: String(argv.host || process.env.MCP_HTTP_HOST || "127.0.0.1"),
+    port: Number(argv.port || process.env.MCP_HTTP_PORT || 3000),
+    path: String(argv.path || process.env.MCP_HTTP_PATH || "/mcp"),
+    token: argv.httpToken || process.env.MCP_HTTP_TOKEN || undefined,
+    allowedOrigins: String(process.env.MCP_ALLOWED_ORIGINS || "")
+      .split(",")
+      .map((o) => o.trim())
+      .filter(Boolean),
   });
+} else {
+  const transport = new StdioServerTransport();
+  createMcpServer()
+    .connect(transport)
+    .catch((error: unknown) => {
+      console.error("Failed to start Shopify MCP Server:", error);
+      process.exit(1);
+    });
+}

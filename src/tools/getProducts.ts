@@ -1,6 +1,7 @@
 import type { GraphQLClient } from "graphql-request";
 import { z } from "zod";
 import { handleToolError } from "../lib/toolUtils.js";
+import { cursorParams, pageVariables } from "../lib/pagination.js";
 import { defineProjection, countOnlyParam, fetchCount } from "../lib/projection.js";
 
 /** Selectable fields for products */
@@ -23,8 +24,7 @@ const GetProductsInputSchema = z.object({
   searchTitle: z.string().optional().describe("Search by title (convenience filter, wraps in title:*...*). Use 'query' for advanced filtering."),
   limit: z.number().min(1).max(250).default(10)
     .describe("Number of products to return (default 10, max 250)"),
-  after: z.string().optional().describe("Cursor for forward pagination"),
-  before: z.string().optional().describe("Cursor for backward pagination"),
+  ...cursorParams(),
   sortKey: z.enum([
     "CREATED_AT", "ID", "INVENTORY_TOTAL", "PRODUCT_TYPE",
     "PUBLISHED_AT", "RELEVANCE", "TITLE", "UPDATED_AT", "VENDOR"
@@ -57,7 +57,11 @@ const getProducts = {
       // Build query string from convenience filters and raw query
       const queryParts: string[] = [];
       if (searchTitle) {
-        queryParts.push(`title:*${searchTitle}*`);
+        // Each word becomes its own wildcard term, so "Blue Shirt" matches titles
+        // containing both words instead of producing a broken search expression.
+        for (const word of searchTitle.trim().split(/\s+/).filter(Boolean)) {
+          queryParts.push(`title:*${word.replace(/[\\"():]/g, "")}*`);
+        }
       }
       if (rawQuery) {
         queryParts.push(rawQuery);
@@ -70,8 +74,8 @@ const getProducts = {
       }
 
       const query = `
-        query GetProducts($first: Int!, $query: String, $after: String, $before: String, $sortKey: ProductSortKeys, $reverse: Boolean) {
-          products(first: $first, query: $query, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
+        query GetProducts($query: String, $first: Int, $last: Int, $after: String, $before: String, $sortKey: ProductSortKeys, $reverse: Boolean) {
+          products(first: $first, last: $last, query: $query, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
             edges {
               node {
                 ${productProjection.selection(fields)}
@@ -88,10 +92,8 @@ const getProducts = {
       `;
 
       const variables = {
-        first: limit,
-        query: queryFilter,
-        ...(after && { after }),
-        ...(before && { before }),
+                query: queryFilter,
+        ...pageVariables(limit, after, before),
         ...(sortKey && { sortKey }),
         ...(reverse !== undefined && { reverse })
       };

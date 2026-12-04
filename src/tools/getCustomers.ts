@@ -1,6 +1,7 @@
 import type { GraphQLClient } from "graphql-request";
 import { z } from "zod";
 import { handleToolError, edgesToNodes } from "../lib/toolUtils.js";
+import { cursorParams, pageVariables } from "../lib/pagination.js";
 import { defineProjection, countOnlyParam, fetchCount } from "../lib/projection.js";
 
 /** Selectable fields for customers */
@@ -24,8 +25,7 @@ const GetCustomersInputSchema = z.object({
   searchQuery: z.string().optional().describe("Freetext search or Shopify query syntax (e.g. 'country:US tag:vip orders_count:>5')"),
   limit: z.number().min(1).max(250).default(10)
     .describe("Number of customers to return (default 10, max 250)"),
-  after: z.string().optional().describe("Cursor for forward pagination"),
-  before: z.string().optional().describe("Cursor for backward pagination"),
+  ...cursorParams(),
   sortKey: z.enum([
     "CREATED_AT", "ID", "LAST_UPDATE", "LOCATION", "NAME",
     "ORDERS_COUNT", "RELEVANCE", "TOTAL_SPENT", "UPDATED_AT"
@@ -60,8 +60,8 @@ const getCustomers = {
       }
 
       const query = `
-        query GetCustomers($first: Int!, $query: String, $after: String, $before: String, $sortKey: CustomerSortKeys, $reverse: Boolean) {
-          customers(first: $first, query: $query, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
+        query GetCustomers($query: String, $first: Int, $last: Int, $after: String, $before: String, $sortKey: CustomerSortKeys, $reverse: Boolean) {
+          customers(first: $first, last: $last, query: $query, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
             edges {
               node {
                 ${customerProjection.selection(fields)}
@@ -78,10 +78,8 @@ const getCustomers = {
       `;
 
       const variables = {
-        first: limit,
-        query: searchQuery,
-        ...(after && { after }),
-        ...(before && { before }),
+                query: searchQuery,
+        ...pageVariables(limit, after, before),
         ...(sortKey && { sortKey }),
         ...(reverse !== undefined && { reverse })
       };

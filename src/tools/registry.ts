@@ -61,6 +61,10 @@ import { getInventoryItems } from "./getInventoryItems.js";
 import { getPriceLists } from "./getPriceLists.js";
 import { getProductVariantsDetailed } from "./getProductVariantsDetailed.js";
 
+// Analytics & marketing (issue #18, PR #23)
+import { runShopifyqlQuery } from "./runShopifyqlQuery.js";
+import { getDiscounts } from "./getDiscounts.js";
+
 export const tools: ShopifyTool[] = [
   // Products (8)
   getProducts,
@@ -115,4 +119,7 @@ export const tools: ShopifyTool[] = [
   getInventoryItems,
   getPriceLists,
   getProductVariantsDetailed,
+  // Analytics & marketing (2)
+  runShopifyqlQuery,
+  getDiscounts,
 ];

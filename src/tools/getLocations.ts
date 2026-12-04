@@ -4,6 +4,7 @@ import { z } from "zod";
 import { edgesToNodes, handleToolError } from "../lib/toolUtils.js";
 
 const GetLocationsInputSchema = z.object({
+  after: z.string().optional().describe("Cursor for the next page (pageInfo.endCursor from the previous response)"),
   includeInactive: z
     .boolean()
     .default(false)
@@ -36,8 +37,8 @@ const getLocations = {
       const query = gql`
         #graphql
 
-        query GetLocations($first: Int!, $includeInactive: Boolean!) {
-          locations(first: $first, includeInactive: $includeInactive) {
+        query GetLocations($first: Int!, $after: String, $includeInactive: Boolean!) {
+          locations(first: $first, after: $after, includeInactive: $includeInactive) {
             edges {
               node {
                 id
@@ -71,12 +72,14 @@ const getLocations = {
                 }
               }
             }
+            pageInfo { hasNextPage endCursor }
           }
         }
       `;
 
       const variables = {
         first: input.first ?? 50,
+        after: input.after,
         includeInactive: input.includeInactive ?? false,
       };
 
@@ -86,6 +89,7 @@ const getLocations = {
       return {
         locationsCount: locations.length,
         locations,
+        pageInfo: data.locations.pageInfo,
       };
     } catch (error) {
       handleToolError("fetch locations", error);

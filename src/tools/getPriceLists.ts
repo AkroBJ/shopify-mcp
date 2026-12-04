@@ -4,6 +4,7 @@ import { z } from "zod";
 import { edgesToNodes, handleToolError } from "../lib/toolUtils.js";
 
 const GetPriceListsInputSchema = z.object({
+  after: z.string().optional().describe("Cursor for the next page (pageInfo.endCursor from the previous response)"),
   first: z
     .number()
     .min(1)
@@ -31,8 +32,8 @@ const getPriceLists = {
       const query = gql`
         #graphql
 
-        query GetPriceLists($first: Int!) {
-          priceLists(first: $first) {
+        query GetPriceLists($first: Int!, $after: String) {
+          priceLists(first: $first, after: $after) {
             edges {
               node {
                 id
@@ -76,12 +77,14 @@ const getPriceLists = {
                 }
               }
             }
+            pageInfo { hasNextPage endCursor }
           }
         }
       `;
 
       const variables = {
         first: input.first ?? 25,
+        after: input.after,
       };
 
       const data: any = await shopifyClient.request(query, variables);
@@ -95,6 +98,7 @@ const getPriceLists = {
       return {
         priceListsCount: priceLists.length,
         priceLists,
+        pageInfo: data.priceLists.pageInfo,
       };
     } catch (error) {
       handleToolError("fetch price lists", error);

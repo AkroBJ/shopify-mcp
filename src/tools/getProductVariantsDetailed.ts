@@ -25,6 +25,7 @@ const variantProjection = defineProjection({
 });
 
 const GetProductVariantsDetailedInputSchema = z.object({
+  after: z.string().optional().describe("Cursor for the next page (pageInfo.endCursor from the previous response)"),
   productId: z
     .string()
     .min(1)
@@ -63,11 +64,11 @@ const getProductVariantsDetailed = {
         : `gid://shopify/Product/${input.productId}`;
 
       const query = `
-        query GetProductVariantsDetailed($id: ID!, $first: Int!) {
+        query GetProductVariantsDetailed($id: ID!, $first: Int!, $after: String) {
           product(id: $id) {
             id
             title
-            variants(first: $first) {
+            variants(first: $first, after: $after) {
               edges {
                 node {
                   ${variantProjection.selection(input.fields)}
@@ -85,6 +86,7 @@ const getProductVariantsDetailed = {
       const data: any = await shopifyClient.request(query, {
         id: productId,
         first: input.first ?? 50,
+        after: input.after,
       });
 
       if (!data.product) {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { edgesToNodes, handleToolError } from "../lib/toolUtils.js";
 
 const GetMarketsInputSchema = z.object({
+  after: z.string().optional().describe("Cursor for the next page (pageInfo.endCursor from the previous response)"),
   first: z
     .number()
     .min(1)
@@ -31,8 +32,8 @@ const getMarkets = {
       const query = gql`
         #graphql
 
-        query GetMarkets($first: Int!) {
-          markets(first: $first) {
+        query GetMarkets($first: Int!, $after: String) {
+          markets(first: $first, after: $after) {
             edges {
               node {
                 id
@@ -73,12 +74,14 @@ const getMarkets = {
                 }
               }
             }
+            pageInfo { hasNextPage endCursor }
           }
         }
       `;
 
       const variables = {
         first: input.first ?? 25,
+        after: input.after,
       };
 
       const data: any = await shopifyClient.request(query, variables);
@@ -92,6 +95,7 @@ const getMarkets = {
       return {
         marketsCount: markets.length,
         markets,
+        pageInfo: data.markets.pageInfo,
       };
     } catch (error) {
       handleToolError("fetch markets", error);

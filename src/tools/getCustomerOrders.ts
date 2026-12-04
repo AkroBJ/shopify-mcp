@@ -1,6 +1,7 @@
 import type { GraphQLClient } from "graphql-request";
 import { z } from "zod";
 import { handleToolError, edgesToNodes, type ShopifyConnection } from "../lib/toolUtils.js";
+import { cursorParams, pageVariables } from "../lib/pagination.js";
 import { defineProjection, countOnlyParam, fetchCount } from "../lib/projection.js";
 import { formatOrderSummary } from "../lib/formatters.js";
 
@@ -27,8 +28,7 @@ const GetCustomerOrdersInputSchema = z.object({
   limit: z.number().min(1).max(250).default(10)
     .describe("Number of orders to return (default 10, max 250)"),
   countOnly: countOnlyParam(),
-  after: z.string().optional().describe("Cursor for forward pagination"),
-  before: z.string().optional().describe("Cursor for backward pagination"),
+  ...cursorParams(),
   sortKey: z.enum([
     "CREATED_AT", "ORDER_NUMBER", "TOTAL_PRICE", "FINANCIAL_STATUS",
     "FULFILLMENT_STATUS", "UPDATED_AT", "CUSTOMER_NAME", "PROCESSED_AT",
@@ -63,8 +63,8 @@ const getCustomerOrders = {
       }
 
       const query = `
-        query GetCustomerOrders($query: String!, $first: Int!, $after: String, $before: String, $sortKey: OrderSortKeys, $reverse: Boolean) {
-          orders(query: $query, first: $first, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
+        query GetCustomerOrders($query: String!, $first: Int, $last: Int, $after: String, $before: String, $sortKey: OrderSortKeys, $reverse: Boolean) {
+          orders(query: $query, first: $first, last: $last, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
             edges {
               node {
                 ${orderProjection.selection(fields)}
@@ -83,9 +83,7 @@ const getCustomerOrders = {
       // We use the query parameter to filter orders by customer ID
       const variables = {
         query: `customer_id:${customerId}`,
-        first: limit,
-        ...(after && { after }),
-        ...(before && { before }),
+        ...pageVariables(limit, after, before),
         ...(sortKey && { sortKey }),
         ...(reverse !== undefined && { reverse })
       };

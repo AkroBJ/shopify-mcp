@@ -1,6 +1,7 @@
 import type { GraphQLClient } from "graphql-request";
 import { z } from "zod";
 import { handleToolError, edgesToNodes, type ShopifyConnection } from "../lib/toolUtils.js";
+import { cursorParams, pageVariables } from "../lib/pagination.js";
 import { defineProjection, countOnlyParam, fetchCount } from "../lib/projection.js";
 import { formatOrderSummary } from "../lib/formatters.js";
 
@@ -27,8 +28,7 @@ const GetOrdersInputSchema = z.object({
   status: z.enum(["any", "open", "closed", "cancelled"]).default("any"),
   limit: z.number().min(1).max(250).default(10)
     .describe("Number of orders to return (default 10, max 250)"),
-  after: z.string().optional().describe("Cursor for forward pagination"),
-  before: z.string().optional().describe("Cursor for backward pagination"),
+  ...cursorParams(),
   sortKey: z.enum([
     "CREATED_AT", "ORDER_NUMBER", "TOTAL_PRICE", "FINANCIAL_STATUS",
     "FULFILLMENT_STATUS", "UPDATED_AT", "CUSTOMER_NAME", "PROCESSED_AT",
@@ -75,8 +75,8 @@ const getOrders = {
       }
 
       const query = `
-        query GetOrders($first: Int!, $query: String, $after: String, $before: String, $sortKey: OrderSortKeys, $reverse: Boolean) {
-          orders(first: $first, query: $query, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
+        query GetOrders($query: String, $first: Int, $last: Int, $after: String, $before: String, $sortKey: OrderSortKeys, $reverse: Boolean) {
+          orders(first: $first, last: $last, query: $query, after: $after, before: $before, sortKey: $sortKey, reverse: $reverse) {
             edges {
               node {
                 ${orderProjection.selection(fields)}
@@ -93,10 +93,8 @@ const getOrders = {
       `;
 
       const variables = {
-        first: limit,
-        query: queryFilter,
-        ...(after && { after }),
-        ...(before && { before }),
+                query: queryFilter,
+        ...pageVariables(limit, after, before),
         ...(sortKey && { sortKey }),
         ...(reverse !== undefined && { reverse })
       };

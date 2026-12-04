@@ -85,3 +85,14 @@ export function shopMoney(
 ): ShopifyMoney | null {
   return moneyBag?.shopMoney ?? null;
 }
+
+/**
+ * Quote a value for use inside Shopify search syntax (`field:value`).
+ * Values containing whitespace, quotes or syntax characters are wrapped in
+ * double quotes with inner quotes/backslashes escaped, so a title such as
+ * `Blue Shirt` is not split into two search terms.
+ */
+export function quoteSearchValue(value: string): string {
+  if (/^[\w.#@+-]+$/.test(value)) return value;
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}

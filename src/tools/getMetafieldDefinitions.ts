@@ -11,6 +11,7 @@ const OWNER_TYPE_NORMALIZE: Record<string, string> = {
 };
 
 const GetMetafieldDefinitionsInputSchema = z.object({
+  after: z.string().optional().describe("Cursor for the next page (pageInfo.endCursor from the previous response)"),
   ownerType: z
     .enum([
       "API_PERMISSION",
@@ -79,9 +80,9 @@ const getMetafieldDefinitions = {
 
         query GetMetafieldDefinitions(
           $ownerType: MetafieldOwnerType!
-          $first: Int!
+          $first: Int!, $after: String
         ) {
-          metafieldDefinitions(ownerType: $ownerType, first: $first) {
+          metafieldDefinitions(ownerType: $ownerType, first: $first, after: $after) {
             edges {
               node {
                 id
@@ -102,6 +103,7 @@ const getMetafieldDefinitions = {
                 }
               }
             }
+            pageInfo { hasNextPage endCursor }
           }
         }
       `;
@@ -109,6 +111,7 @@ const getMetafieldDefinitions = {
       const variables = {
         ownerType: OWNER_TYPE_NORMALIZE[input.ownerType] ?? input.ownerType,
         first: input.first ?? 50,
+        after: input.after,
       };
 
       const data: any = await shopifyClient.request(query, variables);
@@ -118,6 +121,7 @@ const getMetafieldDefinitions = {
         ownerType: input.ownerType,
         definitionsCount: definitions.length,
         definitions,
+        pageInfo: data.metafieldDefinitions.pageInfo,
       };
     } catch (error) {
       handleToolError("fetch metafield definitions", error);

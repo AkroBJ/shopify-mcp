@@ -1,7 +1,7 @@
 import type { GraphQLClient } from "graphql-request";
 import { gql } from "graphql-request";
 import { z } from "zod";
-import { handleToolError, edgesToNodes } from "../lib/toolUtils.js";
+import { handleToolError, edgesToNodes, quoteSearchValue } from "../lib/toolUtils.js";
 import { defineProjection } from "../lib/projection.js";
 import { formatLineItems, formatOrderSummary } from "../lib/formatters.js";
 
@@ -39,7 +39,7 @@ const GetOrderByIdInputSchema = z.object({
     .string()
     .min(1)
     .describe(
-      "Accepts order numbers (e.g. 77713), numeric IDs, or full GIDs (gid://shopify/Order/...)",
+      "Accepts order names/numbers (e.g. 1001, #1001, AK-1001), numeric order IDs, or full GIDs (gid://shopify/Order/...)",
     ),
   fields: orderByIdProjection.fieldsParam({ noun: "order" }),
 });
@@ -49,9 +49,42 @@ type GetOrderByIdInput = z.infer<typeof GetOrderByIdInputSchema>;
 // Will be initialized in index.ts
 let shopifyClient: GraphQLClient;
 
+/**
+ * Resolve an order name ("1001", "#1001", "AK-1001") to its GID.
+ * Tries the value as given and with a leading "#", because shops without a
+ * custom prefix store names as "#1001".
+ */
+async function findOrderIdByName(name: string): Promise<string> {
+  const candidates = name.startsWith("#") ? [name] : [`#${name}`, name];
+  const nameQuery = gql`
+    #graphql
+
+    query FindOrderByName($query: String!) {
+      orders(first: 5, query: $query) {
+        edges {
+          node {
+            id
+            name
+          }
+        }
+      }
+    }
+  `;
+  for (const candidate of candidates) {
+    const nameData = (await shopifyClient.request(nameQuery, {
+      query: `name:${quoteSearchValue(candidate)}`,
+    })) as { orders: { edges: Array<{ node: { id: string; name: string } }> } };
+    const exact = nameData.orders.edges.find(
+      (e) => e.node.name.toLowerCase() === candidate.toLowerCase(),
+    );
+    if (exact) return exact.node.id;
+  }
+  throw new Error(`Order with name ${name} not found`);
+}
+
 const getOrderById = {
   name: "get-order-by-id",
-  description: "Get a specific order by ID. Supports field selection via 'fields' to reduce response size.",
+  description: "Get a specific order by GID, numeric ID or order name (e.g. #1001). Supports field selection via 'fields' to reduce response size.",
   schema: GetOrderByIdInputSchema,
 
   // Add initialize method to set up the GraphQL client
@@ -70,34 +103,13 @@ const getOrderById = {
       if (trimmed.startsWith("gid://")) {
         // Already a full GID
         resolvedId = trimmed;
-      } else if (/^#?\d{1,9}$/.test(trimmed)) {
-        // Short number or #number — treat as order name, query by name
-        const orderName = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
-        const nameQuery = gql`
-          query FindOrderByName($query: String!) {
-            orders(first: 1, query: $query) {
-              edges {
-                node {
-                  id
-                }
-              }
-            }
-          }
-        `;
-        const nameData = (await shopifyClient.request(nameQuery, {
-          query: `name:${orderName}`,
-        })) as { orders: { edges: Array<{ node: { id: string } }> } };
-
-        if (nameData.orders.edges.length === 0) {
-          throw new Error(`Order with name ${orderName} not found`);
-        }
-        resolvedId = nameData.orders.edges[0].node.id;
-      } else if (/^\d+$/.test(trimmed)) {
-        // Long numeric ID — convert to GID
+      } else if (/^\d{10,}$/.test(trimmed)) {
+        // Long numeric ID (Shopify order IDs are 10+ digits) — convert to GID
         resolvedId = `gid://shopify/Order/${trimmed}`;
       } else {
-        // Unknown format — try as-is
-        resolvedId = trimmed;
+        // Anything else is treated as an order name / number, e.g. "1001",
+        // "#1001" or a custom-prefixed name such as "AK-1001" (PR #6 / #23).
+        resolvedId = await findOrderIdByName(trimmed);
       }
 
       const query = `
