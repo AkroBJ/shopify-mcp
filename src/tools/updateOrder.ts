@@ -58,7 +58,7 @@ type UpdateOrderInput = z.infer<typeof UpdateOrderInputSchema>;
 
 const updateOrder = {
   name: "update-order",
-  description: "Update an existing order with new information",
+  description: "Update an order's editable details: tags, note, email, phone, PO number, shipping address, custom attributes and metafields. Line items and prices cannot be changed here.",
   schema: UpdateOrderInputSchema,
 
   // Add initialize method to set up the GraphQL client

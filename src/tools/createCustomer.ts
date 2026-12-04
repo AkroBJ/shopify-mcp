@@ -59,7 +59,7 @@ const ADDRESS_CREATE = gql`
 
 const createCustomer = {
   name: "create-customer",
-  description: "Create a new customer",
+  description: "Create a customer with name, email, phone, tags, note, tax exemption, metafields and addresses (first address becomes the default).",
   schema: CreateCustomerInputSchema,
 
   // Add initialize method to set up the GraphQL client

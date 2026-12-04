@@ -15,7 +15,7 @@ let shopifyClient: GraphQLClient;
 
 const deleteCustomer = {
   name: "delete-customer",
-  description: "Delete a customer",
+  description: "Permanently delete a customer. Only possible for customers without orders. Confirm with the user first.",
   schema: DeleteCustomerInputSchema,
 
   // Add initialize method to set up the GraphQL client

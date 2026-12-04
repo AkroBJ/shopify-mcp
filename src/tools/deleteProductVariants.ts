@@ -16,7 +16,7 @@ let shopifyClient: GraphQLClient;
 
 const deleteProductVariants = {
   name: "delete-product-variants",
-  description: "Delete one or more variants from a product",
+  description: "Permanently delete one or more variants of a product (by variant GID). Cannot be undone: confirm with the user first.",
   schema: DeleteProductVariantsInputSchema,
 
   initialize(client: GraphQLClient) {

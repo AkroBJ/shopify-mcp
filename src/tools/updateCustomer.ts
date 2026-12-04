@@ -44,7 +44,7 @@ let shopifyClient: GraphQLClient;
 
 const updateCustomer = {
   name: "update-customer",
-  description: "Update a customer's information",
+  description: "Update a customer's name, email, phone, tags, note, tax exemption, email marketing consent and metafields.",
   schema: UpdateCustomerInputSchema,
 
   // Add initialize method to set up the GraphQL client

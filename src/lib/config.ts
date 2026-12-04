@@ -91,6 +91,13 @@ export function loadConfig(argv: Argv, env: NodeJS.ProcessEnv = process.env): Se
     throw new ConfigError(`Invalid SHOPIFY_API_VERSION "${apiVersion}" (expected e.g. ${DEFAULT_API_VERSION}).`);
   }
 
+  if (apiVersion !== "unstable" && apiVersion < DEFAULT_API_VERSION) {
+    warnings.push(
+      `API version ${apiVersion} is older than ${DEFAULT_API_VERSION}, which all tools are tested against. ` +
+        "Some tools (barcodes, ShopifyQL warnings, collections, inventory idempotency) may fail.",
+    );
+  }
+
   const transportRaw = (pick(argv, "transport", env, "MCP_TRANSPORT") ?? "stdio").toLowerCase();
   if (transportRaw !== "stdio" && transportRaw !== "http") {
     throw new ConfigError(`Unknown transport "${transportRaw}" (use stdio or http).`);

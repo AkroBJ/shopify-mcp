@@ -15,7 +15,7 @@ let shopifyClient: GraphQLClient;
 
 const deleteProduct = {
   name: "delete-product",
-  description: "Delete a product",
+  description: "Permanently delete a product with all its variants and media. Cannot be undone: confirm with the user first.",
   schema: DeleteProductInputSchema,
 
   initialize(client: GraphQLClient) {
