@@ -7,7 +7,6 @@ yarn-error.log*
 # Build output
 dist/
 build/
-.graphql-codegen/
 
 # Environment variables
 .env
@@ -22,3 +21,6 @@ build/
 # OS Files
 .DS_Store
 Thumbs.db 
+
+coverage/
+.graphql-codegen/
