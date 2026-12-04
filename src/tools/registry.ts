@@ -65,6 +65,16 @@ import { getProductVariantsDetailed } from "./getProductVariantsDetailed.js";
 import { runShopifyqlQuery } from "./runShopifyqlQuery.js";
 import { getDiscounts } from "./getDiscounts.js";
 
+// Shopify MCP parity: generic Admin GraphQL, schema, store/catalog management
+import { runGraphqlQuery, runGraphqlMutation } from "./runGraphql.js";
+import { introspectAdminSchema } from "./introspectAdminSchema.js";
+import { searchProductVariants } from "./searchProductVariants.js";
+import { adjustInventoryQuantities } from "./adjustInventoryQuantities.js";
+import { manageCollection } from "./manageCollection.js";
+import { getPublications, publishResource } from "./publications.js";
+import { addProductMedia } from "./addProductMedia.js";
+import { getThemes, getThemeFiles, upsertThemeFiles } from "./themes.js";
+
 export const tools: ShopifyTool[] = [
   // Products (8)
   getProducts,
@@ -122,6 +132,22 @@ export const tools: ShopifyTool[] = [
   // Analytics & marketing (2)
   runShopifyqlQuery,
   getDiscounts,
+  // Inventory & ERP reconciliation (2)
+  searchProductVariants,
+  adjustInventoryQuantities,
+  // Catalog & sales channels (4)
+  manageCollection,
+  addProductMedia,
+  getPublications,
+  publishResource,
+  // Themes (3)
+  getThemes,
+  getThemeFiles,
+  upsertThemeFiles,
+  // Generic Admin GraphQL (3)
+  introspectAdminSchema,
+  runGraphqlQuery,
+  runGraphqlMutation,
 ];
 
 // ── Tool safety classification ────────────────────────────────────────
@@ -131,7 +157,11 @@ export const tools: ShopifyTool[] = [
 // hints to ask the user for confirmation.
 
 const READ_ONLY_PREFIXES = ["get-", "search-", "list-"];
-const EXTRA_READ_ONLY = new Set<string>(["run-shopifyql-query"]);
+const EXTRA_READ_ONLY = new Set<string>([
+  "run-shopifyql-query",
+  "run-graphql-query",
+  "introspect-admin-schema",
+]);
 const DESTRUCTIVE = new Set<string>([
   "delete-product",
   "delete-product-variants",
@@ -146,6 +176,10 @@ const DESTRUCTIVE = new Set<string>([
   "manage-product-options",
   "manage-customer-address",
   "inventory-set-quantities",
+  "inventory-adjust-quantities",
+  "manage-collection",
+  "upsert-theme-files",
+  "run-graphql-mutation",
 ]);
 
 export function isReadOnlyTool(name: string): boolean {
