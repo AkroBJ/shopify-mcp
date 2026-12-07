@@ -144,7 +144,9 @@ Geändert: `src/index.ts` (neu aufgebaut), alle bestehenden Tools (Client-Import
 
 ## 6. Live-Test im Testshop (MCPTest, qifgxg-km, 7.12.2026)
 
-Alle 59 Tools gegen den echten Testshop ausgeführt (API 2026-10), Testdaten mit „MCPTEST“ markiert. Nicht live testbar: `customer-merge` (App ohne `write_customer_merge`) und `get-discounts` mit Daten (App ohne `write_discounts`, nur leer geprüft).
+Alle 59 Tools gegen den echten Testshop ausgeführt (API 2026-10), Testdaten mit „MCPTEST“ markiert. `customer-merge` nach Ergänzung von `write_customer_merge` erfolgreich getestet (Duplikat zusammengeführt, Bestellungen erhalten). Nur `get-discounts` ist bloss ohne Daten geprüft (App ohne `write_discounts`).
+
+Nach Installation von v2.0.1 live nachgeprüft: numerische Produkt-ID, Einwilligung an- und abmelden (Hinweis: Abmelden einer nie angemeldeten Kundin lässt Shopify bei `NOT_SUBSCRIBED`), Metafeld-Schlüssel, einheitliches `fields`-Format, Adress-IDs, `productsCount` als Zahl, Kanalnamen.
 
 Live-A/B gegen Upstream-Verhalten (dieselben Aufrufe direkt an Shopify):
 
