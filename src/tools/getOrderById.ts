@@ -3,7 +3,7 @@ import { gql } from "../lib/shopifyClient.js";
 import { z } from "zod";
 import { handleToolError, edgesToNodes, quoteSearchValue } from "../lib/toolUtils.js";
 import { defineProjection } from "../lib/projection.js";
-import { formatLineItems, formatOrderSummary } from "../lib/formatters.js";
+import { formatLineItems, formatOrderSummary, normalizeOrderFields } from "../lib/formatters.js";
 
 /** Selectable fields for order-by-id */
 const orderByIdProjection = defineProjection({
@@ -139,7 +139,7 @@ const getOrderById = {
 
       // When custom fields are specified, return raw nodes (run edgesToNodes on connection fields)
       if (fields) {
-        const result: any = orderByIdProjection.normalize(order);
+        const result: any = normalizeOrderFields(orderByIdProjection.normalize(order));
         return { order: result };
       }
 

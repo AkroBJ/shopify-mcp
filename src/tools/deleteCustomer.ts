@@ -5,7 +5,10 @@ import { checkUserErrors, handleToolError } from "../lib/toolUtils.js";
 
 // Input schema for deleting a customer
 const DeleteCustomerInputSchema = z.object({
-  id: z.string().regex(/^\d+$/, "Customer ID must be numeric").describe("Numeric customer ID (e.g. 7832529321). Do not pass a full GID.")
+  id: z
+    .string()
+    .regex(/^(gid:\/\/shopify\/Customer\/)?\d+$/, "Customer ID must be numeric or a Customer GID")
+    .describe("Customer ID: numeric (e.g. 7832529321) or GID (gid://shopify/Customer/7832529321)")
 });
 
 type DeleteCustomerInput = z.infer<typeof DeleteCustomerInputSchema>;
@@ -28,7 +31,7 @@ const deleteCustomer = {
       const { id } = input;
 
       // Convert numeric ID to GID format
-      const customerGid = `gid://shopify/Customer/${id}`;
+      const customerGid = id.startsWith("gid://") ? id : `gid://shopify/Customer/${id}`;
 
       const query = gql`
         #graphql

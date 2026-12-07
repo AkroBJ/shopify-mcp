@@ -142,6 +142,38 @@ Entfernt: `diagnostic.cjs`, `direct_test.cjs`, `.graphqlrc.ts`, `.github/workflo
 
 Geändert: `src/index.ts` (neu aufgebaut), alle bestehenden Tools (Client-Import, Pagination, Beschreibungen, Fixes), `package.json` (Version, Skripte, Abhängigkeiten, Repository), `README.md` (neu geschrieben), `tsconfig.json`, `.gitignore`.
 
+## 6. Live-Test im Testshop (MCPTest, qifgxg-km, 7.12.2026)
+
+Alle 59 Tools gegen den echten Testshop ausgeführt (API 2026-10), Testdaten mit „MCPTEST“ markiert. Nicht live testbar: `customer-merge` (App ohne `write_customer_merge`) und `get-discounts` mit Daten (App ohne `write_discounts`, nur leer geprüft).
+
+Live-A/B gegen Upstream-Verhalten (dieselben Aufrufe direkt an Shopify):
+
+| Fall | Upstream | Fork |
+|---|---|---|
+| Rückerstattung 1 Artikel | Artikel als erstattet gebucht, **0.00 CHF** ausbezahlt, keine Transaktion | 56.16 CHF via ursprüngliche Zahlung zurückgezahlt |
+| Rückwärts blättern (`before`) | Fehler „using first with before is not supported“ | korrekte Seite |
+| Bestand setzen | Fehler: `ignoreCompareQuantity` existiert nicht | funktioniert, Compare-and-set greift |
+| Zählen | „mindestens“ (gekappt) | exakt |
+
+Tool-Ausgaben gegen unabhängige Roh-Abfragen geprüft (Bestände nach Bestellung, Teilversand, Rückerstattung und Storno; Kollektionen; Kanäle): übereinstimmend.
+
+Dabei gefundene und behobene Fehler (Regressionstests in `test/live-regressions.test.ts`):
+
+1. `get-product-by-id` lehnte numerische IDs ab, obwohl dokumentiert.
+2. `update-customer` mit E-Mail-Marketing-Einwilligung schlug fehl (Upstream-Bug): Shopify verlangt dafür `customerEmailMarketingConsentUpdate`; `NOT_SUBSCRIBED` ist als Eingabe nicht erlaubt.
+3. Kundenadressen in `get-customers` / `get-customer-by-id` ohne ID (für `manage-customer-address` nötig).
+4. `update-customer` / `delete-customer` akzeptierten keine GID (andere Kunden-Tools schon).
+5. `create-customer` meldete `defaultAddress: null`, obwohl gesetzt.
+6. `get-metafields` lieferte mit `keys`-Filter `key: "custom.specs"` statt `"specs"`.
+7. `fields`-Modus bei Bestellungen lieferte Rohformat (`{shopMoney}`, `originalUnitPriceSet`, `defaultEmailAddress`), jetzt gleich wie ohne `fields`.
+8. `productsCount` als Objekt `{count}` statt Zahl.
+9. `get-publications` zeigte „Channel Catalog … for Online Store“ statt „Online Store“.
+10. `quantityAfterChange` war immer `null` und wurde entfernt.
+11. Beschreibung der Metafeld-Parameter präzisiert (`type` ist auch für bestehende Metafelder nötig).
+12. README: fehlende Berechtigung `write_customer_merge` ergänzt; Hinweis zu Idempotenz-Schlüsseln (Shopify hat einen wiederholten Schlüssel neu ausgeführt; der Compare-and-set-Schutz hat Doppelbuchungen trotzdem verhindert).
+
+Hinweis Testshop: Im Testshop ist keine MWST eingerichtet (`taxLines` leer, Steuer 0). Für realistische bexio-Tests die Schweizer MWST im Testshop aktivieren.
+
 ## Offene Punkte
 
 - Die Tests laufen gegen ein Schema-Mock, nicht gegen einen echten Shop. Vor dem produktiven Einsatz einmal mit einem Entwicklungsshop oder im Read-only-Modus testen.

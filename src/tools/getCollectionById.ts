@@ -132,6 +132,9 @@ const getCollectionById = {
           };
         }
 
+        if (result.productsCount && typeof result.productsCount === "object") {
+          result.productsCount = result.productsCount.count;
+        }
         return { collection: result };
       }
 
@@ -219,6 +222,7 @@ const getCollectionById = {
 
       const collection = {
         ...data.collection,
+        productsCount: data.collection.productsCount?.count ?? null,
         products: {
           items: edgesToNodes(data.collection.products),
           pageInfo: data.collection.products.pageInfo,

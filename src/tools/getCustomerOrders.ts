@@ -3,7 +3,7 @@ import { z } from "zod";
 import { handleToolError, edgesToNodes, type ShopifyConnection } from "../lib/toolUtils.js";
 import { cursorParams, pageVariables } from "../lib/pagination.js";
 import { defineProjection, countOnlyParam, fetchCount } from "../lib/projection.js";
-import { formatOrderSummary } from "../lib/formatters.js";
+import { formatOrderSummary, normalizeOrderFields } from "../lib/formatters.js";
 
 /** Selectable fields for orders */
 const orderProjection = defineProjection({
@@ -101,7 +101,7 @@ const getCustomerOrders = {
       // When custom fields are specified, return raw nodes with connection sub-fields flattened
       if (fields) {
         const orders = edgesToNodes(data.orders).map((order: any) => {
-          const result: any = orderProjection.normalize(order);
+          const result: any = normalizeOrderFields(orderProjection.normalize(order));
           return result;
         });
         return {

@@ -140,3 +140,29 @@ export function formatOrderSummary(order: RawOrderNode) {
     note: order.note,
   };
 }
+
+/**
+ * Bring an order returned in `fields` mode into the same shape as the
+ * default output: money bags become { amount, currencyCode }, line items use
+ * formatLineItems, and the customer exposes email/phone directly.
+ */
+export function normalizeOrderFields(order: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(order)) {
+    if (value && typeof value === "object" && !Array.isArray(value) && "shopMoney" in value) {
+      out[key] = value.shopMoney;
+    } else if (key === "lineItems" && Array.isArray(value)) {
+      out[key] = formatLineItems({ edges: value.map((node: any) => ({ node })) } as any);
+    } else if (key === "customer" && value && typeof value === "object") {
+      const { defaultEmailAddress, defaultPhoneNumber, ...rest } = value;
+      out[key] = {
+        ...rest,
+        email: defaultEmailAddress?.emailAddress ?? null,
+        ...(defaultPhoneNumber !== undefined && { phone: defaultPhoneNumber?.phoneNumber ?? null }),
+      };
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}

@@ -96,6 +96,10 @@ function baseFields(input: ManageCollectionInput): Record<string, unknown> {
   };
 }
 
+/** productsCount { count } -> number (updated asynchronously by Shopify) */
+const flattenCount = (c: any) =>
+  c ? { ...c, productsCount: c.productsCount?.count ?? null } : c;
+
 const selections = (ids: string[]) => ids.map((productId) => ({ productId }));
 
 const manageCollection = {
@@ -127,7 +131,7 @@ const manageCollection = {
         }
         const data = (await shopifyClient.request(CREATE, { collection })) as any;
         checkUserErrors(data.collectionCreate.userErrors, "create collection");
-        return { collection: data.collectionCreate.collection };
+        return { collection: flattenCount(data.collectionCreate.collection) };
       }
 
       // update
@@ -161,7 +165,7 @@ const manageCollection = {
       }
       const data = (await shopifyClient.request(UPDATE, { collection })) as any;
       checkUserErrors(data.collectionUpdate.userErrors, "update collection");
-      return { collection: data.collectionUpdate.collection };
+      return { collection: flattenCount(data.collectionUpdate.collection) };
     } catch (error) {
       handleToolError(`${input.action} collection`, error);
     }

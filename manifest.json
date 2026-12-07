@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "shopify-mcp",
   "display_name": "Shopify Admin (MCP)",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Shopify Admin API: products, inventory, orders, refunds, customers, collections, themes, ShopifyQL and generic GraphQL.",
   "long_description": "Self-hosted MCP server for one Shopify store via the Admin GraphQL API (2026-10). Supports read-only mode, tool allow/deny lists and safety annotations so Claude asks before destructive actions. Use client credentials of a Dev Dashboard app or a legacy shpat_ access token.",
   "author": {

@@ -28,7 +28,7 @@ const UpdateOrderInputSchema = z.object({
         namespace: z.string().optional().describe("Metafield namespace (required when creating without id)"),
         key: z.string().optional().describe("Metafield key (required when creating without id)"),
         value: z.string().describe("The value to set"),
-        type: z.string().optional().describe("Metafield type (e.g. 'single_line_text_field'). Required when creating a new metafield without a definition.")
+        type: z.string().optional().describe("Metafield type (e.g. 'single_line_text_field'). Required whenever namespace+key is used without a metafield definition, also when the metafield already exists; not needed with 'id'.")
       })
     )
     .optional()

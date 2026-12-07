@@ -5,7 +5,10 @@ import { checkUserErrors, handleToolError } from "../lib/toolUtils.js";
 
 // Input schema for updating a customer
 const UpdateCustomerInputSchema = z.object({
-  id: z.string().regex(/^\d+$/, "Customer ID must be numeric").describe("Numeric customer ID (e.g. 7832529321). Do not pass a full GID."),
+  id: z
+    .string()
+    .regex(/^(gid:\/\/shopify\/Customer\/)?\d+$/, "Customer ID must be numeric or a Customer GID")
+    .describe("Customer ID: numeric (e.g. 7832529321) or GID (gid://shopify/Customer/7832529321)"),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
   email: z.string().email().optional(),
@@ -14,7 +17,9 @@ const UpdateCustomerInputSchema = z.object({
   note: z.string().optional(),
   emailMarketingConsent: z
     .object({
-      marketingState: z.enum(["NOT_SUBSCRIBED", "SUBSCRIBED", "UNSUBSCRIBED", "PENDING"]),
+      marketingState: z
+        .enum(["SUBSCRIBED", "UNSUBSCRIBED", "PENDING"])
+        .describe("New consent state (Shopify rejects NOT_SUBSCRIBED as input)"),
       consentUpdatedAt: z.string().optional(),
       marketingOptInLevel: z.enum(["SINGLE_OPT_IN", "CONFIRMED_OPT_IN", "UNKNOWN"]).optional()
     })
@@ -27,7 +32,7 @@ const UpdateCustomerInputSchema = z.object({
         namespace: z.string().optional().describe("Metafield namespace (required when creating without id)"),
         key: z.string().optional().describe("Metafield key (required when creating without id)"),
         value: z.string().describe("The value to set"),
-        type: z.string().optional().describe("Metafield type (e.g. 'single_line_text_field'). Required when creating a new metafield without a definition.")
+        type: z.string().optional().describe("Metafield type (e.g. 'single_line_text_field'). Required whenever namespace+key is used without a metafield definition, also when the metafield already exists; not needed with 'id'.")
       })
     )
     .optional()
@@ -42,6 +47,28 @@ type UpdateCustomerInput = z.infer<typeof UpdateCustomerInputSchema>;
 // Will be initialized in index.ts
 let shopifyClient: GraphQLClient;
 
+const CONSENT_UPDATE = gql`
+  #graphql
+
+  mutation customerEmailMarketingConsentUpdate($input: CustomerEmailMarketingConsentUpdateInput!) {
+    customerEmailMarketingConsentUpdate(input: $input) {
+      customer {
+        id
+        defaultEmailAddress {
+          emailAddress
+          marketingState
+          marketingOptInLevel
+          marketingUpdatedAt
+        }
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
 const updateCustomer = {
   name: "update-customer",
   description: "Update a customer's name, email, phone, tags, note, tax exemption, email marketing consent and metafields.",
@@ -54,10 +81,11 @@ const updateCustomer = {
 
   execute: async (input: UpdateCustomerInput) => {
     try {
-      const { id, ...customerFields } = input;
+      // customerUpdate rejects emailMarketingConsent; it needs its own mutation
+      const { id, emailMarketingConsent, ...customerFields } = input;
 
-      // Convert numeric ID to GID format
-      const customerGid = `gid://shopify/Customer/${id}`;
+      // Accept numeric IDs and GIDs
+      const customerGid = id.startsWith("gid://") ? id : `gid://shopify/Customer/${id}`;
 
       const query = gql`
         #graphql
@@ -120,6 +148,34 @@ const updateCustomer = {
 
       // Format and return the updated customer
       const customer = data.customerUpdate.customer;
+
+      if (emailMarketingConsent) {
+        const consentData = (await shopifyClient.request(CONSENT_UPDATE, {
+          input: {
+            customerId: customerGid,
+            emailMarketingConsent: {
+              marketingState: emailMarketingConsent.marketingState,
+              ...(emailMarketingConsent.marketingOptInLevel && {
+                marketingOptInLevel: emailMarketingConsent.marketingOptInLevel,
+              }),
+              ...(emailMarketingConsent.consentUpdatedAt && {
+                consentUpdatedAt: emailMarketingConsent.consentUpdatedAt,
+              }),
+            },
+          },
+        })) as {
+          customerEmailMarketingConsentUpdate: {
+            customer: { defaultEmailAddress: any } | null;
+            userErrors: Array<{ field: string; message: string }>;
+          };
+        };
+        checkUserErrors(
+          consentData.customerEmailMarketingConsentUpdate.userErrors,
+          "update email marketing consent",
+        );
+        const updated = consentData.customerEmailMarketingConsentUpdate.customer?.defaultEmailAddress;
+        if (updated) customer.defaultEmailAddress = { ...customer.defaultEmailAddress, ...updated };
+      }
 
       // Format metafields if they exist
       const metafields =

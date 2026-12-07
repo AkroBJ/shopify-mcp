@@ -76,7 +76,12 @@ const getCollections = {
       }
 
       const data: any = await shopifyClient.request(query, variables);
-      const collections = edgesToNodes(data.collections);
+      // productsCount { count } -> number
+      const collections = edgesToNodes<any>(data.collections).map((c) =>
+        c.productsCount && typeof c.productsCount === "object"
+          ? { ...c, productsCount: c.productsCount.count }
+          : c,
+      );
 
       return {
         collectionsCount: collections.length,

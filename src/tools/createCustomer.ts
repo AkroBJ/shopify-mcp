@@ -189,7 +189,8 @@ const createCustomer = {
           taxExempt: customer.taxExempt,
           createdAt: customer.createdAt,
           updatedAt: customer.updatedAt,
-          defaultAddress: customer.defaultAddress,
+          // The first created address is the default (set via customerAddressCreate)
+          defaultAddress: customer.defaultAddress ?? (addressInputs?.length ? addresses[0] ?? null : null),
           addresses,
           metafields
         },

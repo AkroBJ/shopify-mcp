@@ -118,7 +118,15 @@ const getMetafields = {
       }
 
       return {
-        metafields: data.node.metafields.edges.map((e) => e.node),
+        // With the 'keys' filter Shopify returns key as "namespace.key";
+        // normalise so 'key' never repeats the namespace.
+        metafields: data.node.metafields.edges.map((e) => {
+          const m = e.node;
+          const prefix = `${m.namespace}.`;
+          return typeof m.key === "string" && m.key.startsWith(prefix)
+            ? { ...m, key: m.key.slice(prefix.length) }
+            : m;
+        }),
         pageInfo: data.node.metafields.pageInfo,
       };
     } catch (error) {

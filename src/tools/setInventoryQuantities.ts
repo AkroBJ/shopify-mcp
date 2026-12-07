@@ -69,7 +69,6 @@ const setInventoryQuantities = {
               changes {
                 name
                 delta
-                quantityAfterChange
                 item {
                   id
                   sku

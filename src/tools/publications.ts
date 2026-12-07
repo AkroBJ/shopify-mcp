@@ -35,6 +35,11 @@ const getPublications = {
                 catalog {
                   title
                 }
+                channels(first: 1) {
+                  nodes {
+                    name
+                  }
+                }
                 autoPublish
                 supportsFuturePublishing
               }
@@ -46,7 +51,8 @@ const getPublications = {
       return {
         publications: edgesToNodes<any>(data.publications).map((p) => ({
           id: p.id,
-          name: p.catalog?.title ?? null,
+          // Prefer the sales channel name ("Online Store") over the catalog title
+          name: p.channels?.nodes?.[0]?.name ?? p.catalog?.title ?? null,
           autoPublish: p.autoPublish,
           supportsFuturePublishing: p.supportsFuturePublishing,
         })),

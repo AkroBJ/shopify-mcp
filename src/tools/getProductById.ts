@@ -48,7 +48,11 @@ const getProductById = {
 
   execute: async (input: GetProductByIdInput) => {
     try {
-      const { productId, fields } = input;
+      const { fields } = input;
+      // Accept bare numeric IDs as documented (previously only GIDs worked)
+      const productId = input.productId.startsWith("gid://")
+        ? input.productId
+        : `gid://shopify/Product/${input.productId}`;
 
       const query = `
         query GetProductById($id: ID!) {

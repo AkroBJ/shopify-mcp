@@ -43,8 +43,8 @@ Grant only what you need. Read-only use (e.g. reconciliation with an ERP) works 
 | Orders, refunds, transactions | `read_orders`, `write_orders` |
 | Draft orders | `read_draft_orders`, `write_draft_orders` |
 | Fulfillment | `read_merchant_managed_fulfillment_orders`, `write_merchant_managed_fulfillment_orders` |
-| Customers | `read_customers`, `write_customers` |
-| Discounts | `read_discounts` |
+| Customers | `read_customers`, `write_customers` (+ `write_customer_merge` for `customer-merge`) |
+| Discounts | `read_discounts` (+ `write_discounts` only if you create discounts via `run-graphql-mutation`) |
 | Markets, price lists | `read_markets`, `read_products` |
 | Sales channels | `read_publications`, `write_publications` |
 | Themes | `read_themes`, `write_themes` |
@@ -139,6 +139,7 @@ Clients call `POST http://host:3000/mcp` with `Authorization: Bearer <token>` (s
 - The access token is only sent to the configured `*.myshopify.com` host and never appears in error messages.
 - Use the smallest set of scopes and `SHOPIFY_READ_ONLY=true` where writing isn't needed.
 - Tools are annotated as read-only or destructive; MCP clients such as Claude ask for confirmation before destructive tools. `upsert-theme-files` refuses the live theme unless `allowLiveTheme` is set, `refund-create` supports `dryRun`.
+- Idempotency keys (inventory, refunds): in a live test Shopify re-executed a repeated key instead of replaying the first result. Combine them with `changeFromQuantity` for inventory, and check `get-order-refund-details` before retrying a refund whose response was lost.
 - `run-graphql-mutation` can do anything the app's scopes allow: disable it with `SHOPIFY_DISABLED_TOOLS=run-graphql-mutation` if you don't need it.
 
 ## Available tools (59)
