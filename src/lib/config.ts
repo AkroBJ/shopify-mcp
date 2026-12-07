@@ -30,12 +30,16 @@ type Argv = Record<string, unknown>;
 function pick(argv: Argv, flag: string, env: NodeJS.ProcessEnv, envName: string): string | undefined {
   const v = argv[flag] ?? env[envName];
   if (v === undefined || v === null || v === "" || v === true) return undefined;
-  return String(v).trim();
+  const s = String(v).trim();
+  // Unfilled optional fields of a .mcpb bundle can arrive as empty strings or
+  // as the literal placeholder; treat both as "not set".
+  if (s === "" || /^\$\{user_config\.[\w-]+\}$/.test(s)) return undefined;
+  return s;
 }
 
 function bool(argv: Argv, flag: string, env: NodeJS.ProcessEnv, envName: string): boolean {
   const v = argv[flag] ?? env[envName];
-  if (v === undefined) return false;
+  if (v === undefined || v === null) return false;
   if (typeof v === "boolean") return v;
   return /^(1|true|yes|on)$/i.test(String(v));
 }

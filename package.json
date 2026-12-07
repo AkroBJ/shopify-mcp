@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "schema:update": "node scripts/update-schema.mjs",
     "prepublishOnly": "npm run build && npm test",
-    "clean": "rimraf dist"
+    "clean": "rimraf dist",
+    "pack:mcpb": "bash scripts/build-mcpb.sh"
   },
   "keywords": [
     "shopify",

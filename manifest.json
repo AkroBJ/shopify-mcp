@@ -1,0 +1,340 @@
+{
+  "manifest_version": "0.3",
+  "name": "shopify-mcp",
+  "display_name": "Shopify Admin (MCP)",
+  "version": "2.0.0",
+  "description": "Shopify Admin API: products, inventory, orders, refunds, customers, collections, themes, ShopifyQL and generic GraphQL.",
+  "long_description": "Self-hosted MCP server for one Shopify store via the Admin GraphQL API (2026-10). Supports read-only mode, tool allow/deny lists and safety annotations so Claude asks before destructive actions. Use client credentials of a Dev Dashboard app or a legacy shpat_ access token.",
+  "author": {
+    "name": "GeLi2001 and contributors; fork maintained by Akrodyn GmbH"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AkroBJ/shopify-mcp"
+  },
+  "homepage": "https://github.com/AkroBJ/shopify-mcp",
+  "license": "MIT",
+  "keywords": [
+    "shopify",
+    "ecommerce",
+    "inventory",
+    "orders",
+    "graphql"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
+      "env": {
+        "MYSHOPIFY_DOMAIN": "${user_config.shop_domain}",
+        "SHOPIFY_CLIENT_ID": "${user_config.client_id}",
+        "SHOPIFY_CLIENT_SECRET": "${user_config.client_secret}",
+        "SHOPIFY_ACCESS_TOKEN": "${user_config.access_token}",
+        "SHOPIFY_READ_ONLY": "${user_config.read_only}",
+        "SHOPIFY_DISABLED_TOOLS": "${user_config.disabled_tools}",
+        "SHOPIFY_API_VERSION": "${user_config.api_version}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "get-products",
+      "description": "Get all products or search by title. Supports field selection via 'fields' and 'countOnly' to get just the count."
+    },
+    {
+      "name": "get-product-by-id",
+      "description": "Get a specific product by ID. Supports field selection via 'fields' to reduce response size."
+    },
+    {
+      "name": "create-product",
+      "description": "Create a new product. When using productOptions, Shopify registers all option values but only creates one default variant (first value of each option, price $0). Use manage-product-variants with strategy=REMOVE_STANDALONE_VARIANT afterward to create all real variants with prices."
+    },
+    {
+      "name": "update-product",
+      "description": "Update an existing product's fields (title, description, status, tags, etc.)"
+    },
+    {
+      "name": "delete-product",
+      "description": "Permanently delete a product with all its variants and media. Cannot be undone: confirm with the user first."
+    },
+    {
+      "name": "manage-product-variants",
+      "description": "Create or update product variants. Omit variant id to create new, include id to update existing."
+    },
+    {
+      "name": "delete-product-variants",
+      "description": "Permanently delete one or more variants of a product (by variant GID). Cannot be undone: confirm with the user first."
+    },
+    {
+      "name": "manage-product-options",
+      "description": "Create, update, or delete product options (e.g. Size, Color). Use action='create' to add options, 'update' to rename or add/remove values, 'delete' to remove options."
+    },
+    {
+      "name": "get-orders",
+      "description": "Get orders with optional filtering by status. Supports field selection via 'fields' and 'countOnly' to get just the count."
+    },
+    {
+      "name": "get-order-by-id",
+      "description": "Get a specific order by GID, numeric ID or order name (e.g. #1001). Supports field selection via 'fields' to reduce response size."
+    },
+    {
+      "name": "update-order",
+      "description": "Update an order's editable details: tags, note, email, phone, PO number, shipping address, custom attributes and metafields. Line items and prices cannot be changed here."
+    },
+    {
+      "name": "create-draft-order",
+      "description": "Create a draft order for phone/chat sales, invoicing, or wholesale. Supports custom line items, discounts, and customer association."
+    },
+    {
+      "name": "complete-draft-order",
+      "description": "Complete a draft order, converting it into a real order. Optionally specify a payment gateway."
+    },
+    {
+      "name": "order-cancel",
+      "description": "Cancel an order with options for refunding, restocking inventory, and customer notification. Cancellation is irreversible."
+    },
+    {
+      "name": "order-close-open",
+      "description": "Close or reopen an order. Closing marks all items fulfilled and finances complete. Opening reopens a closed order."
+    },
+    {
+      "name": "order-mark-as-paid",
+      "description": "Mark an order as paid. Useful for manual/offline payments (cash, bank deposit, etc.)."
+    },
+    {
+      "name": "create-fulfillment",
+      "description": "Create a fulfillment (mark items as shipped) with optional tracking info. IMPORTANT: Call get-fulfillment-orders first to obtain the fulfillmentOrderId and line item GIDs."
+    },
+    {
+      "name": "refund-create",
+      "description": "Create a full or partial refund for an order: refunds the selected line items and/or shipping, pays the money back via the original payment method (Shopify's suggested transactions) and optionally restocks. Use dryRun to preview amounts."
+    },
+    {
+      "name": "get-customers",
+      "description": "Get customers or search by name/email. Supports field selection via 'fields' and 'countOnly' to get just the count."
+    },
+    {
+      "name": "get-customer-by-id",
+      "description": "Get a single customer by ID. Supports field selection via 'fields' to reduce response size."
+    },
+    {
+      "name": "get-customer-orders",
+      "description": "Get orders for a specific customer. Supports field selection via 'fields' to reduce response size."
+    },
+    {
+      "name": "create-customer",
+      "description": "Create a customer with name, email, phone, tags, note, tax exemption, metafields and addresses (first address becomes the default)."
+    },
+    {
+      "name": "update-customer",
+      "description": "Update a customer's name, email, phone, tags, note, tax exemption, email marketing consent and metafields."
+    },
+    {
+      "name": "delete-customer",
+      "description": "Permanently delete a customer. Only possible for customers without orders. Confirm with the user first."
+    },
+    {
+      "name": "customer-merge",
+      "description": "Merge two customer records into one. Optionally override which fields to keep from which customer."
+    },
+    {
+      "name": "manage-customer-address",
+      "description": "Create, update, or delete a customer's mailing address. Can optionally set as default."
+    },
+    {
+      "name": "get-metafields",
+      "description": "Get metafields for any Shopify resource (products, orders, customers, variants, collections, etc.). Supports 'keys' filter to fetch only specific metafields by namespace.key."
+    },
+    {
+      "name": "set-metafields",
+      "description": "Set metafields on any Shopify resource (products, orders, customers, variants, collections, etc.). Creates or updates up to 25 metafields atomically."
+    },
+    {
+      "name": "delete-metafields",
+      "description": "Delete metafields from any Shopify resource by specifying owner ID, namespace, and key."
+    },
+    {
+      "name": "manage-tags",
+      "description": "Add or remove tags on any taggable resource (orders, products, customers, draft orders, articles)."
+    },
+    {
+      "name": "manage-tags-bulk",
+      "description": "Bulk add or remove tags on up to 100 resources in a single call. IMPORTANT: Prefer this over calling manage-tags repeatedly — it runs all mutations in parallel and returns per-resource results."
+    },
+    {
+      "name": "inventory-set-quantities",
+      "description": "Set absolute inventory quantities for items at specific locations. Use for inventory corrections, cycle counts, etc."
+    },
+    {
+      "name": "get-shop-info",
+      "description": "Get shop configuration including name, plan, currencies, features, payment settings, tax config, and contact info"
+    },
+    {
+      "name": "get-metafield-definitions",
+      "description": "Discover custom metafield definitions for any resource type (PRODUCT, ORDER, CUSTOMER, etc.). Returns namespace, key, name, type, and validations."
+    },
+    {
+      "name": "get-locations",
+      "description": "Get all inventory/fulfillment locations with addresses, capabilities, and active status"
+    },
+    {
+      "name": "get-markets",
+      "description": "Get all markets with their regions, currencies, status, and web presence configuration"
+    },
+    {
+      "name": "get-collections",
+      "description": "Query collections (manual & smart) with optional filtering. Supports field selection via 'fields' to reduce response size. Returns title, handle, products count, sort order, and rules for smart collections."
+    },
+    {
+      "name": "get-order-transactions",
+      "description": "Get all payment transactions for an order including authorizations, captures, refunds, and voids with gateway, status, and amounts"
+    },
+    {
+      "name": "get-fulfillment-orders",
+      "description": "Get fulfillment orders for an order including status, assigned location, delivery method, holds, and line items"
+    },
+    {
+      "name": "get-order-refund-details",
+      "description": "Get detailed refund info for an order including refunded items, amounts, restock status, and associated transactions"
+    },
+    {
+      "name": "get-collection-by-id",
+      "description": "Get a single collection with full details including products (paginated), rules for smart collections, SEO, and image. Supports field selection via 'fields' to reduce response size."
+    },
+    {
+      "name": "get-inventory-levels",
+      "description": "Get inventory quantities per location for an inventory item (available, on_hand, committed, reserved, incoming, damaged, etc.)"
+    },
+    {
+      "name": "get-inventory-items",
+      "description": "Get inventory item details for all variants of a product including SKU, cost, tracked status, country of origin, and HS codes"
+    },
+    {
+      "name": "get-price-lists",
+      "description": "Get all price lists with their currency, fixed/relative adjustments, and associated catalog context"
+    },
+    {
+      "name": "get-product-variants-detailed",
+      "description": "Get all variant fields for a product: pricing, inventory, barcode, weight, tax code, selected options, metafields, and image. Supports field selection via 'fields' to reduce response size."
+    },
+    {
+      "name": "run-shopifyql-query",
+      "description": "Run a ShopifyQL analytics query (sales, orders, products, customers reports) and return the result table. Rows are returned as objects keyed by column name. Requires the read_reports scope."
+    },
+    {
+      "name": "get-discounts",
+      "description": "List discounts (code and automatic) with title, status, validity period, summary, usage and codes. Requires the read_discounts scope."
+    },
+    {
+      "name": "search-product-variants",
+      "description": "Search product variants across the whole store by SKU, barcode or query and return SKU, barcode, price, unit cost, product and stock per location. Use it to compare article numbers and stock with an ERP such as bexio."
+    },
+    {
+      "name": "inventory-adjust-quantities",
+      "description": "Adjust inventory quantities by a delta (+/-) per item and location, e.g. for goods receipts or corrections. Use inventory-set-quantities to set absolute values."
+    },
+    {
+      "name": "manage-collection",
+      "description": "Create, update or delete a collection and add/remove products. For smart (rule-based) collection conditions use run-graphql-mutation."
+    },
+    {
+      "name": "add-product-media",
+      "description": "Add images or videos to a product from public URLs. Shopify downloads and processes them asynchronously."
+    },
+    {
+      "name": "get-publications",
+      "description": "List sales channels / publications (Online Store, POS, Shop, …) with their IDs, for use with publish-resource."
+    },
+    {
+      "name": "publish-resource",
+      "description": "Publish or unpublish a product or collection on one or more sales channels (publications)."
+    },
+    {
+      "name": "get-themes",
+      "description": "List the store's themes with ID, name and role (MAIN = live theme)."
+    },
+    {
+      "name": "get-theme-files",
+      "description": "List theme files or read their contents (Liquid, JSON, CSS, JS). Use filenames to select files."
+    },
+    {
+      "name": "upsert-theme-files",
+      "description": "Create or overwrite theme files (Liquid, JSON, CSS, JS). Refuses the live theme unless allowLiveTheme is true. Always confirm with the user before writing."
+    },
+    {
+      "name": "introspect-admin-schema",
+      "description": "Search the store's Admin GraphQL schema (types, queries, mutations) or describe one type in detail. Use before writing documents for run-graphql-query / run-graphql-mutation."
+    },
+    {
+      "name": "run-graphql-query",
+      "description": "Run any read-only GraphQL query against the Shopify Admin API (for data the dedicated tools don't cover). Mutations are rejected; use run-graphql-mutation for writes."
+    },
+    {
+      "name": "run-graphql-mutation",
+      "description": "Run a GraphQL mutation against the Shopify Admin API (for changes the dedicated tools don't cover). Always confirm with the user first: mutations change live store data."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "user_config": {
+    "shop_domain": {
+      "type": "string",
+      "title": "Shop domain",
+      "description": "The store's myshopify.com domain, e.g. your-store.myshopify.com (Shopify admin > Settings > Domains).",
+      "required": true
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client ID",
+      "description": "Client ID of your Dev Dashboard app. Leave empty when using an access token.",
+      "required": false
+    },
+    "client_secret": {
+      "type": "string",
+      "title": "Client secret",
+      "description": "Client secret of your Dev Dashboard app.",
+      "required": false,
+      "sensitive": true
+    },
+    "access_token": {
+      "type": "string",
+      "title": "Admin API access token (legacy)",
+      "description": "Only for legacy custom apps (shpat_...). Leave empty when using client ID and secret.",
+      "required": false,
+      "sensitive": true
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read-only mode",
+      "description": "Only register tools that read data. Recommended for a live store.",
+      "required": false,
+      "default": false
+    },
+    "disabled_tools": {
+      "type": "string",
+      "title": "Disabled tools",
+      "description": "Optional comma-separated tool names to turn off, e.g. run-graphql-mutation,refund-create",
+      "required": false,
+      "default": ""
+    },
+    "api_version": {
+      "type": "string",
+      "title": "Admin API version",
+      "description": "Shopify Admin API version.",
+      "required": false,
+      "default": "2026-10"
+    }
+  }
+}

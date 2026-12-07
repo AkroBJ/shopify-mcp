@@ -29,6 +29,13 @@ describe("loadConfig", () => {
     );
   });
 
+  it("ignores empty and unfilled .mcpb placeholders", () => {
+    const c = loadConfig({}, { ...base, SHOPIFY_CLIENT_ID: "", SHOPIFY_CLIENT_SECRET: "${user_config.client_secret}", SHOPIFY_DISABLED_TOOLS: "" });
+    expect(c.clientId).toBeUndefined();
+    expect(c.clientSecret).toBeUndefined();
+    expect(c.disabledTools).toEqual([]);
+  });
+
   it("requires credentials", () => {
     expect(() => loadConfig({}, { MYSHOPIFY_DOMAIN: "a.myshopify.com" })).toThrow(/credentials/);
     expect(loadConfig({}, { MYSHOPIFY_DOMAIN: "a.myshopify.com", SHOPIFY_CLIENT_ID: "i", SHOPIFY_CLIENT_SECRET: "s" }).clientId).toBe("i");
